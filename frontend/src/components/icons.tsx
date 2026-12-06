@@ -22,6 +22,12 @@ function Icon({ children, ...props }: IconProps & { children: React.ReactNode })
   );
 }
 
+export const KeyboardIcon = (p: IconProps) => (
+  <Icon {...p}><rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></Icon>
+);
+export const CompassIcon = (p: IconProps) => (
+  <Icon {...p}><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z" /></Icon>
+);
 export const HomeIcon = (p: IconProps) => (
   <Icon {...p}><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M10 21v-6h4v6" /></Icon>
 );

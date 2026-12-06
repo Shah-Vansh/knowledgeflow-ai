@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyTheme,
+  cycleTheme,
   getThemeChoice,
   nextThemeChoice,
   resolveTheme,
   setThemeChoice,
+  THEME_EVENT,
   THEME_INIT_SCRIPT,
   THEME_KEY,
 } from "@/lib/theme";
@@ -63,5 +65,18 @@ describe("theme", () => {
     localStorage.removeItem(THEME_KEY);
     new Function(THEME_INIT_SCRIPT)();
     expect(document.documentElement.classList.contains("dark")).toBe(true);
+  });
+
+  it("cycleTheme saves the next choice, applies it and tells the page", () => {
+    const seen: string[] = [];
+    const listener = (e: Event) => seen.push((e as CustomEvent).detail);
+    window.addEventListener(THEME_EVENT, listener);
+    localStorage.setItem(THEME_KEY, "light");
+    expect(cycleTheme()).toBe("dark");
+    expect(localStorage.getItem(THEME_KEY)).toBe("dark");
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(cycleTheme()).toBe("system");
+    window.removeEventListener(THEME_EVENT, listener);
+    expect(seen).toEqual(["dark", "system"]);
   });
 });

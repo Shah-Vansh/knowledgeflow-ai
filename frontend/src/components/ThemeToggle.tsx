@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { applyTheme, getThemeChoice, nextThemeChoice, setThemeChoice, ThemeChoice } from "@/lib/theme";
+import { applyTheme, cycleTheme, getThemeChoice, nextThemeChoice, THEME_EVENT, ThemeChoice } from "@/lib/theme";
 import { cx } from "@/components/ui";
 
 const LABEL: Record<ThemeChoice, string> = { light: "Light", dark: "Dark", system: "System" };
@@ -41,22 +41,24 @@ export default function ThemeToggle({ className, showLabel = true }: { className
       if (getThemeChoice() === "system") applyTheme("system");
     };
     media?.addEventListener?.("change", onChange);
-    return () => media?.removeEventListener?.("change", onChange);
+    // stay in step when the theme changes elsewhere (the "t" shortcut, another toggle)
+    const onThemeChanged = () => setChoice(getThemeChoice());
+    window.addEventListener(THEME_EVENT, onThemeChanged);
+    return () => {
+      media?.removeEventListener?.("change", onChange);
+      window.removeEventListener(THEME_EVENT, onThemeChanged);
+    };
   }, []);
 
   const next = nextThemeChoice(choice);
   return (
     <button
       type="button"
-      onClick={() => {
-        setThemeChoice(next);
-        setChoice(next);
-      }}
+      onClick={() => setChoice(cycleTheme())}
       className={cx(
         "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900",
         className
       )}
-      title={`Theme: ${LABEL[choice]} (switch to ${LABEL[next]})`}
       aria-label={`Theme: ${LABEL[choice]}. Switch to ${LABEL[next]}`}
       data-theme-choice={choice}
     >

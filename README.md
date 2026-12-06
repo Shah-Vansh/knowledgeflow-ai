@@ -133,8 +133,8 @@ or set `RUN_EMBEDDED_WORKER=true` to run one worker thread inside the API proces
 
 Each upload is fingerprinted (SHA-256 of the file bytes). Uploading a file that is already in the workspace returns `409` with the existing document's name and id; the same file may still go into another workspace, and a deleted or failed copy doesn't block a re-upload. Documents uploaded before this existed have no fingerprint; find and remove their duplicates (same workspace, identical extracted text, the oldest copy is kept) with:
 ```
-backendenv\Scripts\python scriptsind_duplicates.py           # dry run
-backendenv\Scripts\python scriptsind_duplicates.py --apply   # remove the extra copies
+backend\venv\Scripts\python scripts\find_duplicates.py           # dry run
+backend\venv\Scripts\python scripts\find_duplicates.py --apply   # remove the extra copies
 ```
 
 ## Observability
@@ -148,18 +148,18 @@ backendenv\Scripts\python scriptsind_duplicates.py --apply   # remove the extr
 
 ```
 cd backend
-venv\Scriptsctivate
+venv\Scripts\activate
 pytest                      # 548 backend tests
 
 cd frontend
-npm test                    # 31 frontend unit tests (Vitest)
+npm test                    # 55 frontend unit tests (Vitest)
 npm run typecheck
-npm run e2e                 # 14 browser tests (Playwright) against a running stack
+npm run e2e                 # 18 browser tests (Playwright) against a running stack
 ```
 
 Backend tests run against `<your database>_test` (created and migrated automatically; `KF_TEST_DB_RECREATE=1` rebuilds it) and refuse to run against a database whose name doesn't end in `_test`. All LLM-dependent tests use fake LLMs except one (`test_rag_pipeline_api.py`), which calls Groq only when `GROQ_API_KEY` is exported in the shell and skips otherwise. Embeddings and the reranker are the real local models.
 
-The browser tests (`frontend/e2e/`, see its README) sign in, upload, refuse a duplicate, delete, inspect, retrieve, create and switch workspaces, manage members, visit every page through the sidebar without a reload, check for console errors and exercise the theme switch. Each test registers its own user and workspace. The chat test calls the LLM and runs only with `E2E_LLM=1`.
+The browser tests (`frontend/e2e/`, see its README) sign in, upload, refuse a duplicate, delete, inspect, retrieve, create and switch workspaces, manage members, visit every page through the sidebar without a reload, check for console errors, exercise the theme switch, walk through the first-run tour, and use the keyboard shortcuts and sidebar tooltips. Each test registers its own user and workspace. The chat test calls the LLM and runs only with `E2E_LLM=1`.
 
 **CI:** every push to `main` runs three jobs on GitHub Actions (`.github/workflows/ci.yml`): the backend suite against a PostgreSQL + pgvector service container; the frontend unit tests, type check and production build; and the browser tests against the full stack (API with sign-in on, queued uploads and an embedded worker, plus the production frontend).
 
@@ -196,11 +196,24 @@ Work done once all 17 phases were complete:
 - **Safer uploads and sessions** — duplicate uploads are rejected, "Sign out everywhere" revokes all of a user's tokens, and the last-owner check is locked against races
 - **Readable answers** — Markdown in answers (bold, lists, code) is rendered safely, never as raw HTML
 - **Dark mode** — Light / Dark / System, applied before the page paints so there is no flash
+- **Guided tour, tooltips and shortcuts** — an 11-step tour on the first visit (replay it any time), tooltips explaining every sidebar page, and keyboard shortcuts (`g` then a letter to open a page, `?` to list them all)
 - **Testing and CI** — frontend unit tests (Vitest), browser tests (Playwright) and GitHub Actions running every suite on each push
 
 ## Application
 
 One app shell: a sidebar with every page, the **active workspace** switcher (every page works inside it), backend status, the theme switch (Light / Dark / System) and the signed-in user. Moving between pages is client-side, so nothing reloads.
+
+**Getting around:** on the first visit an 11-step guided tour highlights each part of the app (arrow keys move through it, Esc skips it; replay it from the sidebar or the dashboard). Hovering or tabbing to a sidebar item shows what that page does and its shortcut. Keyboard shortcuts work anywhere except while typing in a field:
+
+| Keys | Action |
+|---|---|
+| `g` then `h` / `c` / `q` / `a` / `k` | Dashboard / Chat / Quick answer / Agent / Knowledge graph |
+| `g` then `u` / `d` / `i` / `w` | Upload / Documents / Inspector / Workspaces |
+| `g` then `s` / `r` / `e` / `x` | Chunking lab / Retrieval lab / Evaluation / Experiments |
+| `/` | Jump to the question box on the current page |
+| `?` | Show all shortcuts |
+| `t` | Switch theme |
+| `Esc` | Close a dialog or the tour |
 
 | Section | Page | What it does |
 |---|---|---|

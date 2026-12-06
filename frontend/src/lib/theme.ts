@@ -44,5 +44,16 @@ export function nextThemeChoice(choice: ThemeChoice): ThemeChoice {
   return CHOICES[(CHOICES.indexOf(choice) + 1) % CHOICES.length];
 }
 
+/** Fired on window after the theme changes, so every theme switch on the page shows the new choice. */
+export const THEME_EVENT = "kf:theme-changed";
+
+/** Moves to the next theme (Light → Dark → System), saves it and tells the page. */
+export function cycleTheme(): ThemeChoice {
+  const next = nextThemeChoice(getThemeChoice());
+  setThemeChoice(next);
+  window.dispatchEvent(new CustomEvent(THEME_EVENT, { detail: next }));
+  return next;
+}
+
 /** Inline in <head>: sets html.dark before the first paint. Kept tiny and dependency-free. */
 export const THEME_INIT_SCRIPT = `(function(){try{var c=localStorage.getItem("${THEME_KEY}");var d=c==="dark"||((c!=="light")&&window.matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark")}catch(e){}})();`;

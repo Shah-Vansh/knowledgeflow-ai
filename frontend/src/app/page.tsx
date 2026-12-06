@@ -5,12 +5,14 @@ import { useEffect, useState } from "react";
 import { DocumentSummary, listDocuments } from "@/lib/documents";
 import { listConversations } from "@/lib/conversations";
 import { useWorkspace } from "@/lib/workspace-context";
-import { Alert, Badge, ButtonLink, Card, EmptyState, PageHeader, Stat, StatusBadge } from "@/components/ui";
+import { Alert, Badge, Button, ButtonLink, Card, EmptyState, PageHeader, Stat, StatusBadge } from "@/components/ui";
+import { startTour } from "@/lib/tour";
 import {
   AgentIcon,
   ArrowRightIcon,
   ChartIcon,
   ChatIcon,
+  CompassIcon,
   FlaskIcon,
   GraphIcon,
   SearchIcon,
@@ -70,6 +72,9 @@ export default function DashboardPage() {
         description="Your knowledge base at a glance. Everything below is scoped to the workspace selected in the sidebar."
         actions={
           <>
+            <Button variant="ghost" onClick={startTour}>
+              <CompassIcon className="h-4 w-4" /> Take the tour
+            </Button>
             <ButtonLink href="/upload" variant="secondary">
               <UploadIcon className="h-4 w-4" /> Upload
             </ButtonLink>
