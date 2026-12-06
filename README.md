@@ -154,7 +154,7 @@ pytest                      # 550 backend tests
 cd frontend
 npm test                    # 55 frontend unit tests (Vitest)
 npm run typecheck
-npm run e2e                 # 20 browser tests (Playwright) against a running stack
+npm run e2e                 # 21 browser tests (Playwright) against a running stack
 ```
 
 Backend tests run against `<your database>_test` (created and migrated automatically; `KF_TEST_DB_RECREATE=1` rebuilds it) and refuse to run against a database whose name doesn't end in `_test`. All LLM-dependent tests use fake LLMs except one (`test_rag_pipeline_api.py`), which calls Groq only when `GROQ_API_KEY` is exported in the shell and skips otherwise. Embeddings and the reranker are the real local models.

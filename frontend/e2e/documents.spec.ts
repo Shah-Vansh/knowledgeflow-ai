@@ -56,6 +56,8 @@ test("chat can be limited to chosen documents (no LLM call)", async ({ page }) =
   await uploadViaApi(session, "travel.txt", "Hotel stays are limited to 150 euros per night.");
   await signIn(page, session);
   await page.goto("/chat");
+  await expect(page.getByText(/Answers come only from your 2 documents/)).toBeVisible();
+  await expect(page.getByText("No documents yet?")).toHaveCount(0);
   const scope = page.getByRole("button", { name: /Search in: All documents/ });
   await expect(scope).toBeVisible();
   await scope.click();
@@ -73,4 +75,13 @@ test("old /query links open Chat", async ({ page }) => {
   await page.goto("/query");
   await expect(page).toHaveURL(/\/chat$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Chat");
+});
+
+test("an empty workspace's chat points to Upload", async ({ page }) => {
+  const session = await newSession("emptychat");
+  await signIn(page, session);
+  await page.goto("/chat");
+  await expect(page.getByText(/no processed documents yet/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Upload documents" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Search in/ })).toHaveCount(0);
 });

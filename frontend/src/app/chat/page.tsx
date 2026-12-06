@@ -28,6 +28,7 @@ export default function ChatPage() {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [documentsLoaded, setDocumentsLoaded] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const refreshConversations = (forWorkspace: number) =>
@@ -42,7 +43,11 @@ export default function ChatPage() {
     setSelectedIds([]);
     setPickerOpen(false);
     refreshConversations(workspaceId);
-    listDocuments("processed").then(setDocuments).catch(() => setDocuments([]));
+    setDocumentsLoaded(false);
+    listDocuments("processed")
+      .then(setDocuments)
+      .catch(() => setDocuments([]))
+      .finally(() => setDocumentsLoaded(true));
   }, [workspaceId]);
 
   const toggleDocument = (id: number) =>
@@ -205,15 +210,25 @@ export default function ChatPage() {
               <div className="flex h-full flex-col items-center justify-center px-6 text-center">
                 <ChatIcon className="mb-3 h-8 w-8 text-slate-300" />
                 <p className="text-sm font-medium text-slate-900">Ask a question about this workspace</p>
-                <p className="mt-1 max-w-sm text-sm text-slate-500">
-                  Answers cite the documents they came from. No documents yet?
-                </p>
-                <div className="mt-4">
-                  <ButtonLink href="/upload" size="sm">
-                    <DocumentsIcon className="h-4 w-4" />
-                    Upload documents
-                  </ButtonLink>
-                </div>
+                {documentsLoaded && documents.length === 0 ? (
+                  <>
+                    <p className="mt-1 max-w-sm text-sm text-slate-500">
+                      This workspace has no processed documents yet. Upload one to start asking questions.
+                    </p>
+                    <div className="mt-4">
+                      <ButtonLink href="/upload" size="sm">
+                        <DocumentsIcon className="h-4 w-4" />
+                        Upload documents
+                      </ButtonLink>
+                    </div>
+                  </>
+                ) : (
+                  <p className="mt-1 max-w-sm text-sm text-slate-500">
+                    {documentsLoaded
+                      ? `Answers come only from your ${documents.length} document${documents.length === 1 ? "" : "s"} and cite their sources. Use “Search in” below to limit the search to some of them.`
+                      : "Answers come only from your documents and cite their sources."}
+                  </p>
+                )}
               </div>
             )}
 
