@@ -261,3 +261,52 @@ def test_validation_errors(db_session, workspaces, monkeypatch):
     bad = client.post(f"/conversations/{conversation_id}/messages", json={"content": "hi", "transforms": ["bogus"]})
     assert bad.status_code == 400
     assert "Allowed" in bad.json()["detail"]
+
+# ---------- limiting a turn to chosen documents ----------
+
+def _ingest(db_session, workspace_id, filename, text):
+    import os
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, filename)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+        document = ingest_document(db_session, path, filename, workspace_id=workspace_id)
+        assert document.status == "processed"
+        return document.id
+
+
+def test_document_ids_limit_the_search_to_chosen_documents(db_session, workspaces, monkeypatch):
+    workspace_id = _workspace(workspaces, db_session)  # holds conv_doc.txt about transformers
+    other_id = _ingest(
+        db_session, workspace_id, "other_doc.txt",
+        "Transformers in power grids step voltage up or down between circuits.",
+    )
+    conversation_id = _conversation(workspace_id)
+    _use_llm(monkeypatch, FakeLLM(["Grid transformers change voltage."]))
+
+    response = client.post(
+        f"/conversations/{conversation_id}/messages",
+        json={"content": "What do transformers do?", "document_ids": [other_id]},
+    )
+    assert response.status_code == 200
+    sources = response.json()["assistant_message"]["sources"]
+    assert sources and {s["filename"] for s in sources} == {"other_doc.txt"}
+
+
+def test_document_ids_from_another_workspace_match_nothing(db_session, workspaces, monkeypatch):
+    workspace_id = _workspace(workspaces, db_session)
+    elsewhere = _workspace(workspaces, db_session, with_doc=False)
+    foreign_id = _ingest(db_session, elsewhere, "foreign.txt", DOC_TEXT)
+    conversation_id = _conversation(workspace_id)
+    _use_llm(monkeypatch, FakeLLM([]))  # nothing is retrieved, so the LLM is never called
+
+    response = client.post(
+        f"/conversations/{conversation_id}/messages",
+        json={"content": "What is the main advantage of transformers?", "document_ids": [foreign_id]},
+    )
+    assert response.status_code == 200
+    body = response.json()["assistant_message"]
+    assert body["sources"] == []
+    assert body["content"] == NO_INFO_RESPONSE

@@ -83,15 +83,21 @@ export async function deleteConversation(id: number): Promise<void> {
 }
 
 // transforms: omit to use the server default (QUERY_TRANSFORMS)
+// documentIds: limit this turn's search to these documents; empty = the whole workspace
 export async function sendMessage(
   conversationId: number,
   content: string,
-  transforms?: string[]
+  options: { transforms?: string[]; documentIds?: number[] } = {}
 ): Promise<SendMessageResponse> {
+  const { transforms, documentIds } = options;
   const response = await fetch(`${API_BASE_URL}/conversations/${conversationId}/messages`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content, transforms }),
+    body: JSON.stringify({
+      content,
+      transforms,
+      document_ids: documentIds && documentIds.length > 0 ? documentIds : undefined,
+    }),
   });
   if (!response.ok) throw new Error(await errorMessage(response, "Failed to send message"));
   return response.json();

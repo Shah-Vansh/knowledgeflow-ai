@@ -15,13 +15,13 @@ version that fits the space you have, then put your own name, dates and links ar
 - Added multimodal ingestion (table extraction, OCR for scanned pages and images), a verified knowledge graph whose every relation must be backed by its source passage, and a LangGraph agent that routes questions to search, graph, metadata or a sandboxed calculator.
 - Built an evaluation harness (hit@k, recall@k, precision@k, MRR, NDCG, LLM-judged faithfulness) and an experimentation lab that compares configurations with paired bootstrap confidence intervals.
 - Secured the API with Argon2id passwords, revocable JWTs, viewer/editor/owner workspace roles enforced by one deny-by-default policy table over all 49 routes, rate limiting, prompt-injection fencing and output sanitization.
-- Productionized with a PostgreSQL job queue (`FOR UPDATE SKIP LOCKED`) and retrying workers, duplicate-upload detection, an embedding cache, JSON logs with secret redaction, readiness probes and Prometheus metrics; covered by 621 automated tests (548 backend, 55 frontend unit, 18 browser end-to-end), 39 mutation checks and GitHub Actions CI.
+- Productionized with a PostgreSQL job queue (`FOR UPDATE SKIP LOCKED`) and retrying workers, duplicate-upload detection, an embedding cache, JSON logs with secret redaction, readiness probes and Prometheus metrics; covered by 625 automated tests (550 backend, 55 frontend unit, 20 browser end-to-end), 39 mutation checks and GitHub Actions CI.
 
 ### Short version (3 bullets)
 
 - Built a full-stack RAG platform (FastAPI, PostgreSQL/pgvector, Next.js) with hybrid search, cross-encoder reranking, a knowledge graph and a LangGraph agent, answering only from uploaded documents with citations.
 - Measured retrieval quality with a custom evaluation harness (recall@k, MRR, NDCG) and an experimentation lab using paired bootstrap significance tests.
-- Hardened it for production: role-based access control over every route, revocable JWT auth, prompt-injection defences, a PostgreSQL job queue with retrying workers, structured logging and metrics; 548 tests.
+- Hardened it for production: role-based access control over every route, revocable JWT auth, prompt-injection defences, a PostgreSQL job queue with retrying workers, structured logging and metrics; 550 tests.
 
 ### One-liner (for a projects list or LinkedIn headline)
 
@@ -39,7 +39,7 @@ version that fits the space you have, then put your own name, dates and links ar
 | **Backend** | FastAPI, SQLAlchemy, 11 Alembic migrations, PostgreSQL row locking, background workers (`app/jobs/`) |
 | **Security** | Argon2id, JWT with explicit algorithms and versioned revocation, deny-by-default authorization, 404 masking against id probing, rate limits, upload signature checks, prompt fencing, security headers (`app/core/access.py`, `security.py`, `http.py`, `rag/safety.py`) |
 | **Reliability / ops** | Job queue with backoff and stale-job recovery, readiness vs liveness probes, Prometheus metrics, JSON logs with redaction, startup configuration check |
-| **Testing** | 548 pytest tests against a real PostgreSQL test database, 55 Vitest unit tests, 18 Playwright browser tests, GitHub Actions CI, an access-control matrix over every route × 5 user types, 39 mutation checks proving the tests catch broken security code |
+| **Testing** | 550 pytest tests against a real PostgreSQL test database, 55 Vitest unit tests, 20 Playwright browser tests, GitHub Actions CI, an access-control matrix over every route × 5 user types, 39 mutation checks proving the tests catch broken security code |
 | **Frontend** | Next.js App Router, TypeScript, Tailwind design system, app shell with client-side navigation and global workspace state, members & roles management, dark mode with system preference and no flash, safe Markdown rendering of model output, background-job progress polling |
 
 **Keywords for ATS filters:** Playwright, end-to-end testing, RAG, Retrieval-Augmented Generation, LLM, LangGraph, vector database, pgvector, embeddings, semantic search, hybrid search, reranking, cross-encoder, knowledge graph, OCR, FastAPI, Python, PostgreSQL, SQLAlchemy, Alembic, JWT, RBAC, Next.js, React, TypeScript, Tailwind CSS, pytest, Prometheus, observability.
@@ -53,7 +53,7 @@ version that fits the space you have, then put your own name, dates and links ar
 | Build phases | 17 (0–16), each tested before the next |
 | API routes | 49, every one covered by the access-policy table |
 | Database migrations | 11 |
-| Automated tests | 621: 548 backend (547 pass + 1 that needs a live LLM key), 55 frontend unit, 18 Playwright browser tests (17 + 1 LLM test run on demand) |
+| Automated tests | 625: 550 backend (549 pass + 1 that needs a live LLM key), 55 frontend unit, 20 Playwright browser tests (19 + 1 LLM test run on demand) |
 | CI | GitHub Actions on every push: backend tests, frontend tests + build, browser tests against the full stack |
 | Mutation checks | 39, all caught |
 | Backend / frontend code | ~7,700 lines Python, ~5,900 lines TypeScript |
@@ -80,7 +80,7 @@ Short stories that show judgement, not just features. Each one has a concrete tr
 
 ## 5. Portfolio / GitHub blurb
 
-**KnowledgeFlow AI** is an enterprise knowledge copilot: upload PDFs, scans, images and text into private workspaces, then chat with them and get answers that cite their sources. Under the hood it combines hybrid vector + full-text search, a cross-encoder reranker, a verified knowledge graph and a LangGraph agent, and it ships with an evaluation harness and an experimentation lab to *measure* retrieval quality rather than guess. It is built for real use: role-based access control, revocable logins, prompt-injection defences, a PostgreSQL-backed job queue, structured logs and metrics, and 548 automated tests.
+**KnowledgeFlow AI** is an enterprise knowledge copilot: upload PDFs, scans, images and text into private workspaces, then chat with them and get answers that cite their sources. Under the hood it combines hybrid vector + full-text search, a cross-encoder reranker, a verified knowledge graph and a LangGraph agent, and it ships with an evaluation harness and an experimentation lab to *measure* retrieval quality rather than guess. It is built for real use: role-based access control, revocable logins, prompt-injection defences, a PostgreSQL-backed job queue, structured logs and metrics, and 550 automated tests.
 
 **Suggested GitHub "About" line:** Full-stack RAG copilot: hybrid search, reranking, knowledge graph & agent over private documents — with evaluation, RBAC and a production job queue. FastAPI · PostgreSQL/pgvector · Next.js
 

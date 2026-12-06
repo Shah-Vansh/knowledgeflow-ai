@@ -49,3 +49,28 @@ test("dense retrieval finds an uploaded passage (no LLM call)", async ({ page })
   await expect(page.getByText("found by: dense").first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText("employs 42 engineers").first()).toBeVisible();
 });
+
+test("chat can be limited to chosen documents (no LLM call)", async ({ page }) => {
+  const session = await newSession("scope");
+  await uploadViaApi(session, "offices.txt", TEXT);
+  await uploadViaApi(session, "travel.txt", "Hotel stays are limited to 150 euros per night.");
+  await signIn(page, session);
+  await page.goto("/chat");
+  const scope = page.getByRole("button", { name: /Search in: All documents/ });
+  await expect(scope).toBeVisible();
+  await scope.click();
+  await page.getByLabel("travel.txt").check();
+  await expect(page.getByRole("button", { name: /Search in: travel\.txt/ })).toBeVisible();
+  await page.getByLabel("offices.txt").check();
+  await expect(page.getByRole("button", { name: /Search in: 2 documents/ })).toBeVisible();
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect(page.getByRole("button", { name: /Search in: All documents/ })).toBeVisible();
+});
+
+test("old /query links open Chat", async ({ page }) => {
+  const session = await newSession("redirect");
+  await signIn(page, session);
+  await page.goto("/query");
+  await expect(page).toHaveURL(/\/chat$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Chat");
+});

@@ -4,7 +4,6 @@ import { newSession, signIn } from "./helpers";
 // [sidebar link, text the page's h1 contains]
 const PAGES: Array<[string, string]> = [
   ["Chat", "Chat"],
-  ["Quick answer", "Quick answer"],
   ["Agent", "Agent"],
   ["Knowledge graph", "Knowledge graph"],
   ["Upload", "Upload a document"],
@@ -43,7 +42,7 @@ test("every page loads without errors", async ({ page }) => {
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(`${page.url()}: ${msg.text()}`);
   });
-  for (const path of ["/", "/chat", "/query", "/agent", "/graph", "/upload", "/documents", "/inspector",
+  for (const path of ["/", "/chat", "/agent", "/graph", "/upload", "/documents", "/inspector",
     "/workspaces", "/chunking-lab", "/retrieval-lab", "/eval", "/experiments"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();

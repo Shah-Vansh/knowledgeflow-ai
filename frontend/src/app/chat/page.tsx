@@ -12,8 +12,9 @@ import {
   listConversations,
   sendMessage,
 } from "@/lib/conversations";
+import { DocumentSummary, listDocuments } from "@/lib/documents";
 import { Alert, Badge, Button, ButtonLink, PageHeader, Spinner, cx, inputClass } from "@/components/ui";
-import { ChatIcon, CloseIcon, DocumentsIcon } from "@/components/icons";
+import { ChatIcon, ChevronIcon, CloseIcon, DocumentsIcon } from "@/components/icons";
 
 export default function ChatPage() {
   const { workspaceId, workspace } = useWorkspace();
@@ -23,6 +24,10 @@ export default function ChatPage() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  // Optional: limit the search to some documents (empty = the whole workspace).
+  const [documents, setDocuments] = useState<DocumentSummary[]>([]);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   const refreshConversations = (forWorkspace: number) =>
@@ -34,8 +39,20 @@ export default function ChatPage() {
     setActiveId(null);
     setMessages([]);
     setError("");
+    setSelectedIds([]);
+    setPickerOpen(false);
     refreshConversations(workspaceId);
+    listDocuments("processed").then(setDocuments).catch(() => setDocuments([]));
   }, [workspaceId]);
+
+  const toggleDocument = (id: number) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const scopeLabel =
+    selectedIds.length === 0
+      ? "All documents"
+      : selectedIds.length === 1
+        ? documents.find((d) => d.id === selectedIds[0])?.filename ?? "1 document"
+        : `${selectedIds.length} documents`;
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -96,7 +113,7 @@ export default function ChatPage() {
         setActiveId(created.id);
       }
 
-      const result = await sendMessage(conversationId, text);
+      const result = await sendMessage(conversationId, text, { documentIds: selectedIds });
       setMessages((prev) => [
         ...prev.filter((m) => m.id !== pendingId),
         result.user_message,
@@ -120,8 +137,9 @@ export default function ChatPage() {
         title="Chat"
         description={
           <>
-            Have a conversation with the documents in {workspace?.name ?? "this workspace"}. Follow-up
-            questions like &ldquo;what is their main advantage?&rdquo; are understood using the conversation.
+            Ask about the documents in {workspace?.name ?? "this workspace"}. Follow-up questions like
+            &ldquo;what is their main advantage?&rdquo; are understood using the conversation, and you can limit
+            the search to chosen documents.
           </>
         }
       />
@@ -249,6 +267,40 @@ export default function ChatPage() {
           )}
 
           <div className="rounded-b-xl border-t border-slate-200 bg-white p-3">
+            {pickerOpen && documents.length > 0 && (
+              <div id="chat-doc-picker" className="mb-2 rounded-lg border border-slate-200 bg-slate-50/60">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2">
+                  <span className="text-xs font-medium text-slate-600">
+                    Answer only from the documents you tick. None ticked = the whole workspace.
+                  </span>
+                  {selectedIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIds([])}
+                      className="shrink-0 text-xs font-medium text-brand-600 hover:text-brand-700"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div className="scrollbar-thin max-h-40 space-y-0.5 overflow-y-auto p-1.5">
+                  {documents.map((d) => (
+                    <label
+                      key={d.id}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-white"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(d.id)}
+                        onChange={() => toggleDocument(d.id)}
+                        className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                      />
+                      <span className="truncate">{d.filename}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="flex items-end gap-2">
               <textarea
                 value={input}
@@ -268,7 +320,27 @@ export default function ChatPage() {
                 Send
               </Button>
             </div>
-            <p className="mt-1.5 px-1 text-[11px] text-slate-400">Enter to send · Shift+Enter for a new line</p>
+            <div className="mt-1.5 flex items-center justify-between gap-2 px-1">
+              {documents.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen((v) => !v)}
+                  aria-expanded={pickerOpen}
+                  aria-controls="chat-doc-picker"
+                  className={cx(
+                    "inline-flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium",
+                    selectedIds.length > 0 ? "bg-brand-50 text-brand-700" : "text-slate-500 hover:bg-slate-100"
+                  )}
+                >
+                  <DocumentsIcon className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Search in: {scopeLabel}</span>
+                  <ChevronIcon className={cx("h-3.5 w-3.5 shrink-0 transition-transform", pickerOpen && "rotate-180")} />
+                </button>
+              ) : (
+                <span />
+              )}
+              <p className="shrink-0 text-[11px] text-slate-400">Enter to send · Shift+Enter for a new line</p>
+            </div>
           </div>
         </section>
       </div>

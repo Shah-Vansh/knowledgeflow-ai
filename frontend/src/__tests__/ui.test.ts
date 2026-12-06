@@ -31,7 +31,7 @@ describe("navigation", () => {
     expect(new Set(hrefs).size).toBe(hrefs.length);
     expect(hrefs.sort()).toEqual(
       ["/", "/agent", "/chat", "/chunking-lab", "/documents", "/eval", "/experiments", "/graph",
-       "/inspector", "/query", "/retrieval-lab", "/upload", "/workspaces"].sort()
+       "/inspector", "/retrieval-lab", "/upload", "/workspaces"].sort()
     );
   });
 });

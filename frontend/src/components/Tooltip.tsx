@@ -156,14 +156,14 @@ export default function Tooltip({
             id={id}
             role="tooltip"
             style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}
-            // slate flips in dark mode, so this is a dark bubble on light pages and a light one on dark pages
-            className="pointer-events-none fixed z-[70] max-w-[260px] rounded-lg bg-slate-900 px-3 py-2 text-xs leading-5 text-slate-50 shadow-lg"
+            // a light card like the page's menus; white and slate flip in dark mode, so it stays matched there too
+            className="pointer-events-none fixed z-[70] max-w-[260px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs leading-5 text-slate-700 shadow-lg shadow-slate-900/10"
           >
             <div>{content}</div>
             {shortcut && (
-              <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-400">
+              <div className="mt-2 flex items-center gap-1.5 border-t border-slate-100 pt-1.5 text-[11px] text-slate-400">
                 <span>Shortcut</span>
-                <KeySequence keys={shortcut} className="[&_kbd]:border-slate-600 [&_kbd]:bg-slate-800 [&_kbd]:text-slate-100 [&_span]:text-slate-400" />
+                <KeySequence keys={shortcut} />
               </div>
             )}
           </div>

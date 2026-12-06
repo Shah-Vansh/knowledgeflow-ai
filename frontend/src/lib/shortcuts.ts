@@ -15,7 +15,6 @@ export interface GoShortcut {
 export const GO_SHORTCUTS: GoShortcut[] = [
   { key: "h", href: "/", label: "Dashboard" },
   { key: "c", href: "/chat", label: "Chat" },
-  { key: "q", href: "/query", label: "Quick answer" },
   { key: "a", href: "/agent", label: "Agent" },
   { key: "k", href: "/graph", label: "Knowledge graph" },
   { key: "u", href: "/upload", label: "Upload" },

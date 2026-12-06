@@ -110,7 +110,7 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 Restart the API, open http://localhost:3000/login and register. **The first account becomes owner of every existing workspace.** Later accounts need `REGISTRATION_OPEN=true` (the default) and start with no workspaces until an owner adds them on the workspace's members list. Set `REGISTRATION_OPEN=false` once your users exist.
 
-**Sign out everywhere** (in the sidebar, or `POST /auth/logout-all`) revokes every token issued to your account: each token carries a version number that must match the user's current one.
+**Sign out everywhere** (in the account menu at the bottom of the sidebar, or `POST /auth/logout-all`) revokes every token issued to your account: each token carries a version number that must match the user's current one.
 
 With `ENVIRONMENT=production` the API refuses to start unless auth is on, the secret is long and random, the JWT algorithm is HS256/384/512, CORS lists explicit origins, and every route has an access policy. `/docs` is disabled in production.
 
@@ -149,12 +149,12 @@ backend\venv\Scripts\python scripts\find_duplicates.py --apply   # remove the ex
 ```
 cd backend
 venv\Scripts\activate
-pytest                      # 548 backend tests
+pytest                      # 550 backend tests
 
 cd frontend
 npm test                    # 55 frontend unit tests (Vitest)
 npm run typecheck
-npm run e2e                 # 18 browser tests (Playwright) against a running stack
+npm run e2e                 # 20 browser tests (Playwright) against a running stack
 ```
 
 Backend tests run against `<your database>_test` (created and migrated automatically; `KF_TEST_DB_RECREATE=1` rebuilds it) and refuse to run against a database whose name doesn't end in `_test`. All LLM-dependent tests use fake LLMs except one (`test_rag_pipeline_api.py`), which calls Groq only when `GROQ_API_KEY` is exported in the shell and skips otherwise. Embeddings and the reranker are the real local models.
@@ -197,6 +197,8 @@ Work done once all 17 phases were complete:
 - **Readable answers** — Markdown in answers (bold, lists, code) is rendered safely, never as raw HTML
 - **Dark mode** — Light / Dark / System, applied before the page paints so there is no flash
 - **Guided tour, tooltips and shortcuts** — an 11-step tour on the first visit (replay it any time), tooltips explaining every sidebar page, and keyboard shortcuts (`g` then a letter to open a page, `?` to list them all)
+- **One place to ask** — Quick answer was merged into Chat: Chat can now be limited to chosen documents, and old `/query` links open Chat (the `POST /query` API stays for the labs and evaluation)
+- **Tidier sidebar footer** — status and icon buttons for shortcuts, tour and theme in one row, and an account menu holding Log out and Sign out everywhere
 - **Testing and CI** — frontend unit tests (Vitest), browser tests (Playwright) and GitHub Actions running every suite on each push
 
 ## Application
@@ -207,7 +209,7 @@ One app shell: a sidebar with every page, the **active workspace** switcher (eve
 
 | Keys | Action |
 |---|---|
-| `g` then `h` / `c` / `q` / `a` / `k` | Dashboard / Chat / Quick answer / Agent / Knowledge graph |
+| `g` then `h` / `c` / `a` / `k` | Dashboard / Chat / Agent / Knowledge graph |
 | `g` then `u` / `d` / `i` / `w` | Upload / Documents / Inspector / Workspaces |
 | `g` then `s` / `r` / `e` / `x` | Chunking lab / Retrieval lab / Evaluation / Experiments |
 | `/` | Jump to the question box on the current page |
@@ -218,8 +220,7 @@ One app shell: a sidebar with every page, the **active workspace** switcher (eve
 | Section | Page | What it does |
 |---|---|---|
 | | `/` Dashboard | Document and conversation counts, recent documents, quick actions |
-| Ask | `/chat` | Conversations with follow-up questions and cited sources |
-| | `/query` Quick answer | One-off questions, optionally limited to chosen documents |
+| Ask | `/chat` | Conversations with follow-up questions and cited sources, optionally limited to chosen documents ("Search in") |
 | | `/agent` | The routed agent, showing which tool answered |
 | | `/graph` Knowledge graph | Build and explore the graph, ask graph-augmented questions |
 | Library | `/upload` | Drag-and-drop upload with background progress |

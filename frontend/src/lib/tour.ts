@@ -44,7 +44,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: "chat",
     target: "nav-/chat",
     title: "Ask questions",
-    body: "Chat answers only from your documents and lists its sources. Follow-up questions like \"what about its price?\" understand the conversation.",
+    body: "Chat answers only from your documents and lists its sources. Follow-up questions like \"what about its price?\" understand the conversation, and \"Search in\" limits it to chosen documents.",
   },
   {
     id: "agent",
@@ -68,13 +68,13 @@ export const TOUR_STEPS: TourStep[] = [
     id: "status",
     target: "status",
     title: "Status and theme",
-    body: "The dot shows whether the backend is reachable. Switch between light, dark and system themes here.",
+    body: "The dot shows whether the backend is reachable. The buttons on the right open the shortcuts, replay this tour and switch light, dark or system theme. Your account menu below has Log out.",
   },
   {
     id: "help",
     target: "help",
     title: "Shortcuts and this tour",
-    body: "Press ? at any time to see keyboard shortcuts, for example g then c to open Chat. You can replay this tour from here.",
+    body: "Press ? at any time to see keyboard shortcuts, for example g then c to open Chat. The compass button replays this tour.",
   },
   {
     id: "done",

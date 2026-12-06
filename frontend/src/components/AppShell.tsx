@@ -12,7 +12,7 @@ import { createShortcutMatcher, focusPrimaryInput, goKeysFor, shouldIgnoreKey } 
 import { isTourDone, markTourDone, TOUR_START_EVENT } from "@/lib/tour";
 import { cycleTheme } from "@/lib/theme";
 import ThemeToggle from "@/components/ThemeToggle";
-import Tooltip, { Kbd } from "@/components/Tooltip";
+import Tooltip from "@/components/Tooltip";
 import ShortcutsDialog from "@/components/ShortcutsDialog";
 import Tour from "@/components/Tour";
 import {
@@ -20,6 +20,7 @@ import {
   BeakerIcon,
   ChartIcon,
   ChatIcon,
+  ChevronIcon,
   CloseIcon,
   CompassIcon,
   DocumentsIcon,
@@ -32,7 +33,6 @@ import {
   LogoutIcon,
   MenuIcon,
   ScissorsIcon,
-  SearchIcon,
   UploadIcon,
 } from "@/components/icons";
 
@@ -53,7 +53,6 @@ export const NAV: Array<{ section: string; items: NavItem[] }> = [
     section: "Ask",
     items: [
       { href: "/chat", label: "Chat", description: "Conversation with your documents; follow-ups understand context and answers cite sources.", icon: ChatIcon },
-      { href: "/query", label: "Quick answer", description: "One question, one grounded answer, optionally limited to chosen documents.", icon: SearchIcon },
       { href: "/agent", label: "Agent", description: "Picks the right tool per question (search, graph, files, stats or a calculator) and shows its steps.", icon: AgentIcon },
       { href: "/graph", label: "Knowledge graph", description: "Entities found in your documents and how they connect, each link backed by a passage.", icon: GraphIcon },
     ],
@@ -142,7 +141,7 @@ function HealthDot() {
     };
   }, []);
   const tone = state === "ok" ? "bg-emerald-500" : state === "down" ? "bg-red-500" : "bg-slate-300";
-  const label = state === "ok" ? "Backend connected" : state === "down" ? "Backend unreachable" : "Checking backend…";
+  const label = state === "ok" ? "Connected" : state === "down" ? "Offline" : "Checking…";
   const help =
     state === "ok"
       ? "The API and database are reachable. Checked every 30 seconds."
@@ -210,73 +209,121 @@ function Sidebar({
           </div>
         ))}
       </nav>
-      <div className="space-y-3 border-t border-slate-200 px-5 py-4">
-        <div className="flex items-center justify-between gap-2" data-tour="status">
+      <div className="space-y-2 border-t border-slate-200 px-3 py-3">
+        <div className="flex items-center justify-between gap-2 px-2" data-tour="status">
           <HealthDot />
-          <Tooltip content="Switch theme: light, dark, or follow your system." shortcut={["t"]} side="top">
-            <ThemeToggle />
-          </Tooltip>
-        </div>
-        <div className="-mx-2 flex items-center gap-1" data-tour="help">
-          <Tooltip content="See every keyboard shortcut." shortcut={["?"]} side="top">
-            <button
-              type="button"
-              onClick={onShowShortcuts}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-            >
-              <KeyboardIcon className="h-4 w-4" />
-              Shortcuts
-              <Kbd className="ml-0.5">?</Kbd>
-            </button>
-          </Tooltip>
-          <Tooltip content="Replay the guided tour of the app." side="top">
-            <button
-              type="button"
-              onClick={onStartTour}
-              aria-label="Take the tour"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-            >
-              <CompassIcon className="h-4 w-4" />
-              Tour
-            </button>
-          </Tooltip>
-        </div>
-        {email ? (
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold uppercase text-slate-700">
-                {email[0]}
-              </span>
-              <span className="truncate text-xs text-slate-700" title={email}>
-                {email}
-              </span>
-            </span>
-            <Tooltip content="Log out of this browser." side="top">
-              <button
-                onClick={logout}
-                className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-                aria-label="Log out"
-              >
-                <LogoutIcon className="h-4 w-4" />
+          <div className="flex items-center" data-tour="help">
+            <Tooltip content="Keyboard shortcuts" shortcut={["?"]} side="top">
+              <button type="button" onClick={onShowShortcuts} aria-label="Keyboard shortcuts" className={FOOTER_ICON}>
+                <KeyboardIcon className="h-4 w-4" />
               </button>
             </Tooltip>
+            <Tooltip content="Replay the guided tour" side="top">
+              <button type="button" onClick={onStartTour} aria-label="Take the tour" className={FOOTER_ICON}>
+                <CompassIcon className="h-4 w-4" />
+              </button>
+            </Tooltip>
+            <Tooltip content="Theme: light, dark or system" shortcut={["t"]} side="top">
+              <ThemeToggle showLabel={false} className={FOOTER_ICON} />
+            </Tooltip>
           </div>
-        ) : null}
-        {email ? (
-          <Tooltip content="Ends every session on all browsers and devices, for example after using a shared computer." side="top">
+        </div>
+        {email ? <AccountMenu email={email} /> : <p className="px-2 text-xs text-slate-400">Local mode · sign-in is off</p>}
+      </div>
+    </div>
+  );
+}
+
+const FOOTER_ICON =
+  "inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900";
+
+/** The signed-in account as one card; its menu (opening upwards) holds the sign-out actions. */
+function AccountMenu({ email }: { email: string }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const firstItemRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    firstItemRef.current?.focus();
+    const onDown = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [open]);
+
+  const name = email.split("@")[0];
+  const item =
+    "flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 focus:bg-slate-100 focus:outline-none";
+  return (
+    <div ref={rootRef} className="relative">
+      {open && (
+        <div
+          role="menu"
+          aria-label="Account"
+          className="absolute bottom-full left-0 right-0 z-30 mb-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
+        >
+          <div className="border-b border-slate-100 px-2.5 pb-2 pt-1">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400">Signed in as</p>
+            <p className="truncate text-sm font-medium text-slate-800" title={email}>
+              {email}
+            </p>
+          </div>
+          <div className="pt-1">
+            <button ref={firstItemRef} role="menuitem" type="button" onClick={logout} className={item}>
+              <LogoutIcon className="h-4 w-4 text-slate-500" />
+              Log out
+            </button>
             <button
+              role="menuitem"
+              type="button"
               onClick={() => {
+                setOpen(false);
                 if (window.confirm("Sign out on every browser and device where you're signed in?")) logoutEverywhere();
               }}
-              className="text-[11px] text-slate-400 hover:text-slate-700"
+              className={item}
+              title="Ends every session on all browsers and devices, for example after using a shared computer."
             >
-              Sign out everywhere
+              <LogoutIcon className="h-4 w-4 text-red-500" />
+              <span className="text-red-600">Sign out everywhere</span>
             </button>
-          </Tooltip>
-        ) : (
-          <p className="text-xs text-slate-400">Local mode · sign-in is off</p>
+          </div>
+        </div>
+      )}
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Account menu"
+        className={cx(
+          "flex w-full items-center gap-2.5 rounded-lg border px-2 py-1.5 text-left transition-colors",
+          open ? "border-slate-300 bg-slate-100" : "border-slate-200 hover:bg-slate-50"
         )}
-      </div>
+      >
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-600 text-sm font-semibold uppercase text-white">
+          {email[0]}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium text-slate-800">{name}</span>
+          <span className="block truncate text-[11px] text-slate-500">{email}</span>
+        </span>
+        <ChevronIcon className={cx("h-4 w-4 shrink-0 text-slate-400 transition-transform", !open && "rotate-180")} />
+      </button>
     </div>
   );
 }

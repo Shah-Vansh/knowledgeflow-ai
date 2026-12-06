@@ -68,14 +68,14 @@ test.describe("shortcuts and tooltips", () => {
 
     // typing in a field never triggers shortcuts
     await page.keyboard.press("g");
-    await page.keyboard.press("q");
-    await expect(page).toHaveURL(/\/query$/);
+    await page.keyboard.press("c");
+    await expect(page).toHaveURL(/\/chat$/);
     await page.keyboard.press("/");
     const question = page.locator("main textarea").first();
     await expect(question).toBeFocused();
-    await page.keyboard.type("g c t ?");
-    await expect(page).toHaveURL(/\/query$/);
-    await expect(question).toHaveValue("g c t ?");
+    await page.keyboard.type("g d t ?");
+    await expect(page).toHaveURL(/\/chat$/);
+    await expect(question).toHaveValue("g d t ?");
     await question.blur();
 
     await page.keyboard.press("?");

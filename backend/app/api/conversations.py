@@ -29,6 +29,9 @@ class ConversationCreate(BaseModel):
 class MessageCreate(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
     transforms: Optional[List[str]] = None  # None = server default (QUERY_TRANSFORMS)
+    # Limit this turn's search to these documents; None/empty = the whole workspace.
+    # Ids from another workspace match nothing, since search is also scoped to the workspace.
+    document_ids: Optional[List[int]] = Field(default=None, max_length=100)
 
 
 def _iso(value) -> Optional[str]:
@@ -148,6 +151,7 @@ def send_message(conversation_id: int, request: MessageCreate, db: Session = Dep
             db,
             contextual.standalone,
             workspace_id=conversation.workspace_id,
+            document_ids=request.document_ids or None,
             transforms=transforms,
             llm=llm,
         )
