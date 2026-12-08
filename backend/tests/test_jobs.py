@@ -249,7 +249,7 @@ def test_worker_retries_unexpected_errors_then_marks_the_document_failed(ws):
 
     worker = Worker("t2", handlers={"ingest": explode})
     assert worker.run_once() == "queued"
-    assert _job(job_id).attempts == 1 and "database hiccup" in _job(job_id).last_error
+    assert _job(job_id).attempts == 1 and "RuntimeError" in _job(job_id).last_error and "hiccup" not in _job(job_id).last_error
     _make_runnable(job_id)
     assert worker.run_once() == "failed"
     db = SessionLocal()

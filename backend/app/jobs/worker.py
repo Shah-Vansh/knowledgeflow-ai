@@ -142,7 +142,8 @@ class Worker:
                 logger.exception("Job %s failed", job_id)
                 db.rollback()
                 job = db.get(Job, job_id)
-                status = queue.fail(db, job, f"{type(exc).__name__}: {exc}", retryable=True)
+                # only the error type is stored (and shown via /jobs); the details are in the log
+                status = queue.fail(db, job, f"{type(exc).__name__} (details in the server log)", retryable=True)
                 if status == "failed":
                     _mark_document_failed(db, job, f"Processing failed: {type(exc).__name__}")
             else:

@@ -9,7 +9,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db
-from app.core.access import (AuthUser, bearer_token, check_rate_limit, current_user)
+from app.core import ratelimit
+from app.core.access import (AuthUser, bearer_token, client_ip, current_user)
 from app.core.config import settings
 from app.core.security import (TokenError, create_access_token, decode_access_token,
                                hash_password, needs_rehash, normalize_email,
@@ -100,12 +101,42 @@ def register(request: Credentials, db: Session = Depends(get_db)):
     return {**_token_response(user), "claimed_existing_workspaces": is_first}
 
 
+# Only FAILED logins count towards a lockout, so nobody can lock a user out by sending
+# wrong passwords for them from one address: the limit is per email AND address, with a
+# higher cap per email across all addresses (against attempts spread over many machines).
+GLOBAL_FAILURE_FACTOR = 5
+
+
+def _failure_keys(email_key: str, ip: str):
+    return (
+        (f"login-fail:{email_key}|{ip}", settings.RATE_LIMIT_AUTH_PER_MINUTE),
+        (f"login-fail:{email_key}", settings.RATE_LIMIT_AUTH_PER_MINUTE * GLOBAL_FAILURE_FACTOR),
+    )
+
+
+def _check_login_lockout(email_key: str, ip: str) -> None:
+    if not settings.RATE_LIMIT_ENABLED:
+        return
+    for key, limit in _failure_keys(email_key, ip):
+        blocked, retry_after = ratelimit.limiter.is_blocked(key, limit)
+        if blocked:
+            raise HTTPException(status_code=429, detail="Too many failed sign-in attempts; try again shortly",
+                                headers={"Retry-After": str(retry_after)})
+
+
+def _record_login_failure(email_key: str, ip: str) -> None:
+    if settings.RATE_LIMIT_ENABLED:
+        for key, limit in _failure_keys(email_key, ip):
+            ratelimit.limiter.hit(key, limit)
+
+
 @router.post("/login")
-def login(request: Credentials, db: Session = Depends(get_db)):
+def login(request: Credentials, http_request: Request, db: Session = Depends(get_db)):
     """One generic 401 for unknown email AND wrong password, with equal hashing work for both."""
     _require_secret()
     email_key = (request.email or "").strip().lower()
-    check_rate_limit(f"login-email:{email_key}", settings.RATE_LIMIT_AUTH_PER_MINUTE)
+    ip = client_ip(http_request)
+    _check_login_lockout(email_key, ip)
 
     try:
         email = normalize_email(request.email)
@@ -115,11 +146,15 @@ def login(request: Credentials, db: Session = Depends(get_db)):
 
     if user is None or not user.is_active:
         verify_dummy(request.password)
+        _record_login_failure(email_key, ip)
         raise HTTPException(status_code=401, detail=GENERIC_LOGIN_FAILURE,
                             headers={"WWW-Authenticate": "Bearer"})
     if not verify_password(user.password_hash, request.password):
+        _record_login_failure(email_key, ip)
         raise HTTPException(status_code=401, detail=GENERIC_LOGIN_FAILURE,
                             headers={"WWW-Authenticate": "Bearer"})
+
+    ratelimit.limiter.clear(_failure_keys(email_key, ip)[0][0])  # a success resets this address
 
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(request.password)

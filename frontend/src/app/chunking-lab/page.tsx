@@ -46,6 +46,8 @@ function ConfigFields({ config, setConfig }: { config: ConfigState; setConfig: (
       <Field label="Chunk size">
         <input
           type="number"
+          min={50}
+          max={4000}
           value={config.chunk_size}
           onChange={(e) => setConfig({ ...config, chunk_size: Number(e.target.value) })}
           className={inputClass}
@@ -54,6 +56,8 @@ function ConfigFields({ config, setConfig }: { config: ConfigState; setConfig: (
       <Field label="Overlap">
         <input
           type="number"
+          min={0}
+          max={2000}
           value={config.overlap}
           onChange={(e) => setConfig({ ...config, overlap: Number(e.target.value) })}
           className={inputClass}

@@ -26,9 +26,41 @@ function loadPublicEnvFromRoot() {
 
 loadPublicEnvFromRoot();
 
+// Security headers for every page. The API sets its own on API responses.
+// script-src needs 'unsafe-inline' for Next.js's inline hydration data and the theme
+// script ('unsafe-eval' only in development, for hot reload). connect-src allows only
+// this site and the API, so injected code could not send data anywhere else.
+function securityHeaders() {
+  const dev = process.env.NODE_ENV !== "production";
+  const api = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+  const csp = [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    `connect-src 'self' ${api}${dev ? " ws: wss:" : ""}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+  return [
+    { key: "Content-Security-Policy", value: csp },
+    { key: "X-Frame-Options", value: "DENY" },
+    { key: "X-Content-Type-Options", value: "nosniff" },
+    { key: "Referrer-Policy", value: "no-referrer" },
+    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  ];
+}
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders() }];
+  },
 };
 
 module.exports = nextConfig;

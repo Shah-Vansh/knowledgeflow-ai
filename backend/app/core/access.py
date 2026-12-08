@@ -84,7 +84,8 @@ POLICIES: Dict[Tuple[str, str], Policy] = {
     ("POST", "/workspaces"): authenticated(),
     ("DELETE", "/workspaces/{workspace_id}"): ws("owner", "path"),
     ("GET", "/workspaces/{workspace_id}/members"): ws("viewer", "path"),
-    ("POST", "/workspaces/{workspace_id}/members"): ws("owner", "path"),
+    # "auth" rate class: answers reveal whether an email has an account, so keep it slow
+    ("POST", "/workspaces/{workspace_id}/members"): ws("owner", "path", rate="auth"),
     ("DELETE", "/workspaces/{workspace_id}/members/{user_id}"): ws("owner", "path"),
     # ---- documents
     ("POST", "/documents/upload"): ws("editor", "form", default=DEFAULT_WS),
@@ -178,13 +179,20 @@ def current_user(request: Request) -> Optional[AuthUser]:
     return getattr(request.state, "user", None)
 
 
+MAX_ID = 2**31 - 1  # PostgreSQL integer; bigger ids can't exist and would fail in the database
+
+
 def _as_int(value) -> Optional[int]:
+    """A plain ASCII id in 1..MAX_ID, else None ("²".isdigit() is True but int("²") fails)."""
     if isinstance(value, bool):
         return None
-    if isinstance(value, int):
+    if isinstance(value, str):
+        value = value.strip()
+        if not (value.isascii() and value.isdigit()):
+            return None
+        value = int(value)
+    if isinstance(value, int) and 0 < value <= MAX_ID:
         return value
-    if isinstance(value, str) and value.strip().isdigit():
-        return int(value.strip())
     return None
 
 

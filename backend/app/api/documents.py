@@ -6,7 +6,7 @@ from typing import Optional
 
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Depends, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 
 from app.api.deps import DEFAULT_WORKSPACE_ID, get_db, require_workspace
@@ -51,22 +51,38 @@ def find_duplicate(db: Session, workspace_id: int, sha256: str) -> Optional[Docu
     )
 
 
+# Bounds keep one request from producing millions of chunks (and embeddings).
+MIN_CHUNK_SIZE, MAX_CHUNK_SIZE = 50, 4000
+
+
+def check_overlap(chunk_size: int, overlap: int) -> None:
+    if overlap > chunk_size // 2:
+        raise HTTPException(status_code=422, detail="Overlap must be at most half the chunk size")
+
+
 class RechunkRequest(BaseModel):
-    strategy: str = "fixed_size"
-    chunk_size: int = 500
-    overlap: int = 0
+    strategy: str = Field(default="fixed_size", max_length=40)
+    chunk_size: int = Field(default=500, ge=MIN_CHUNK_SIZE, le=MAX_CHUNK_SIZE)
+    overlap: int = Field(default=0, ge=0, le=MAX_CHUNK_SIZE // 2)
+
+    @model_validator(mode="after")
+    def overlap_fits(self):
+        if self.overlap > self.chunk_size // 2:
+            raise ValueError("overlap must be at most half the chunk size")
+        return self
 
 
 @router.post("/upload")
-async def upload_document(
+def upload_document(  # a plain def: FastAPI runs it in a worker thread, so parsing never blocks other requests
     file: UploadFile = File(...),
-    strategy: str = Form("fixed_size"),
-    chunk_size: int = Form(500),
-    overlap: int = Form(0),
+    strategy: str = Form("fixed_size", max_length=40),
+    chunk_size: int = Form(500, ge=MIN_CHUNK_SIZE, le=MAX_CHUNK_SIZE),
+    overlap: int = Form(0, ge=0, le=MAX_CHUNK_SIZE // 2),
     workspace_id: int = Form(DEFAULT_WORKSPACE_ID),
     allow_duplicate: bool = Form(False),
     db: Session = Depends(get_db),
 ):
+    check_overlap(chunk_size, overlap)
     ext = file.filename.lower().rsplit(".", 1)[-1] if "." in file.filename else ""
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(

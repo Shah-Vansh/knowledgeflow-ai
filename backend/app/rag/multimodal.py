@@ -29,6 +29,10 @@ logger = logging.getLogger(__name__)
 IMAGE_EXTENSIONS = ("png", "jpg", "jpeg")
 
 MAX_IMAGE_PIXELS = 25_000_000          # refuse to decode anything bigger (decompression bombs)
+
+
+class IngestRejected(ValueError):
+    """A file refused on purpose (too many pages, too many chunks). Its message is safe to show users."""
 MIN_EMBEDDED_IMAGE_SIDE = 150          # smaller images are icons/logos, not content
 MIN_IMAGE_TEXT_CHARS = 15              # OCR output shorter than this from an embedded image is noise
 MIN_PAGE_TEXT_CHARS = 20               # a page with less text than this ...
@@ -240,17 +244,25 @@ def _find_tables(page: "fitz.Page") -> List[Tuple["fitz.Rect", str]]:
     return found
 
 
-def _render_page_png(page: "fitz.Page", dpi: int) -> bytes:
+def _render_page_png(page: "fitz.Page", dpi: int) -> Optional[bytes]:
+    """None for a page so large that even 72 dpi would exceed MAX_IMAGE_PIXELS."""
     width_px = page.rect.width / 72 * dpi
     height_px = page.rect.height / 72 * dpi
     if width_px * height_px > MAX_IMAGE_PIXELS:           # a huge page: lower the resolution to fit
-        dpi = max(72, int(dpi * math.sqrt(MAX_IMAGE_PIXELS / (width_px * height_px))))
+        dpi = int(dpi * math.sqrt(MAX_IMAGE_PIXELS / (width_px * height_px)))
+        if dpi < 72:
+            return None
     return page.get_pixmap(dpi=dpi).tobytes("png")
 
 
-def _embedded_image_png(doc: "fitz.Document", xref: int) -> Optional[bytes]:
+def _embedded_image_png(doc: "fitz.Document", image: tuple) -> Optional[bytes]:
+    """`image` is an entry of page.get_images(full=True): (xref, smask, width, height, ...)."""
     try:
-        pix = fitz.Pixmap(doc, xref)
+        declared_width, declared_height = int(image[2]), int(image[3])
+        # check the size the PDF declares BEFORE decoding, so a decompression bomb is never expanded
+        if declared_width * declared_height > MAX_IMAGE_PIXELS:
+            return None
+        pix = fitz.Pixmap(doc, image[0])
         if pix.width < MIN_EMBEDDED_IMAGE_SIDE or pix.height < MIN_EMBEDDED_IMAGE_SIDE:
             return None
         if pix.width * pix.height > MAX_IMAGE_PIXELS:
@@ -292,6 +304,10 @@ def extract_pdf_elements(file_path: str, ocr: Optional[OCRProvider], report: Ing
 
     with fitz.open(file_path) as doc:
         report.pages_total = len(doc)
+        if len(doc) > settings.MAX_PDF_PAGES:
+            raise IngestRejected(
+                f"The PDF has {len(doc)} pages; the limit is {settings.MAX_PDF_PAGES} (MAX_PDF_PAGES)."
+            )
 
         for page_number, page in enumerate(doc, start=1):
             tables = _find_tables(page)
@@ -316,7 +332,10 @@ def extract_pdf_elements(file_path: str, ocr: Optional[OCRProvider], report: Ing
                     report.ocr_pages_skipped_limit += 1
                 else:
                     ocr_pages += 1
-                    result = _recognize(ocr, _render_page_png(page, settings.OCR_RENDER_DPI), report)
+                    png = _render_page_png(page, settings.OCR_RENDER_DPI)
+                    result = _recognize(ocr, png, report) if png is not None else None
+                    if png is None:
+                        report.images_skipped += 1
                     if result and result.text.strip():
                         elements.append(Element(page_number, "ocr", result.text, result.confidence))
                         report.pages_ocr += 1
@@ -341,7 +360,7 @@ def extract_pdf_elements(file_path: str, ocr: Optional[OCRProvider], report: Ing
                     if ocr_images >= settings.OCR_MAX_IMAGES:
                         report.ocr_images_skipped_limit += 1
                         continue
-                    png = _embedded_image_png(doc, xref)
+                    png = _embedded_image_png(doc, image)
                     if png is None:
                         report.images_skipped += 1
                         continue
@@ -367,14 +386,24 @@ def extract_image_elements(file_path: str, ocr: Optional[OCRProvider], report: I
         )
         return []
 
+    # Read only the header first: the pixel size is checked before anything is decoded,
+    # so a small file that expands to gigabytes (a decompression bomb) is never expanded.
+    try:
+        from PIL import Image
+
+        with Image.open(file_path) as header:
+            width, height = header.size
+    except Exception:
+        report.notes.append("The file could not be read as an image.")
+        return []
+    if width * height > MAX_IMAGE_PIXELS:
+        report.notes.append(f"The image is too large ({width}x{height} pixels).")
+        return []
+
     try:
         pix = fitz.Pixmap(file_path)
     except Exception:
         report.notes.append("The file could not be read as an image.")
-        return []
-
-    if pix.width * pix.height > MAX_IMAGE_PIXELS:
-        report.notes.append(f"The image is too large ({pix.width}x{pix.height} pixels).")
         return []
 
     if pix.colorspace is None or pix.colorspace.n != 3 or pix.alpha:

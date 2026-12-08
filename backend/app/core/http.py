@@ -4,7 +4,7 @@ import re
 import time
 import uuid
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from app.core import metrics
@@ -43,6 +43,58 @@ def max_request_bytes() -> int:
     return (settings.MAX_UPLOAD_MB + 1) * 1024 * 1024
 
 
+def _too_large_detail() -> str:
+    return f"Request body is too large (limit {settings.MAX_UPLOAD_MB} MB)"
+
+
+class _BodyTooLarge(HTTPException):
+    def __init__(self):
+        super().__init__(status_code=413, detail=_too_large_detail())
+
+
+class BodySizeLimitMiddleware:
+    """
+    Counts body bytes as they arrive and stops at max_request_bytes(). This also covers
+    requests sent with Transfer-Encoding: chunked, which have no Content-Length for the
+    early check to look at. The error raised while FastAPI reads the body becomes a 413;
+    if it surfaces anywhere else, a 413 is sent here (unless a response already started).
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        limit = max_request_bytes()
+        received = 0
+        started = False
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    raise _BodyTooLarge()
+            return message
+
+        async def tracking_send(message):
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracking_send)
+        except _BodyTooLarge:
+            if started:
+                raise
+            response = JSONResponse(status_code=413, content={"detail": _too_large_detail()})
+            await response(scope, receive, send)
+
+
 def route_label(request: Request) -> str:
     """The route TEMPLATE (/documents/{document_id}), never the raw path: bounded label values."""
     route = request.scope.get("route")
@@ -63,6 +115,8 @@ def _record(request: Request, status: int, seconds: float) -> None:
 
 
 def install_http_hardening(app: FastAPI) -> None:
+    app.add_middleware(BodySizeLimitMiddleware)
+
     @app.middleware("http")
     async def security_middleware(request: Request, call_next):
         request_id = request_id_from(request.headers.get(REQUEST_ID_HEADER))
@@ -73,12 +127,9 @@ def install_http_hardening(app: FastAPI) -> None:
         try:
             length = request.headers.get("content-length")
             if length and length.isdigit() and int(length) > max_request_bytes():
-                # Rejected before the body is read. Chunked uploads have no length; the
-                # upload handler still enforces MAX_UPLOAD_MB while streaming them.
-                response = JSONResponse(
-                    status_code=413,
-                    content={"detail": f"Request body is too large (limit {settings.MAX_UPLOAD_MB} MB)"},
-                )
+                # Rejected before the body is read. Bodies without a length (chunked) are
+                # counted as they stream by BodySizeLimitMiddleware.
+                response = JSONResponse(status_code=413, content={"detail": _too_large_detail()})
             else:
                 response = await call_next(request)
             status = response.status_code

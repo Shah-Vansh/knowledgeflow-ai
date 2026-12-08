@@ -153,10 +153,25 @@ export async function logoutEverywhere() {
   }
 }
 
-/** Only same-site relative paths, so ?next= can't send the user to another site. */
+/**
+ * Only same-site relative paths, so ?next= can't send the user to another site.
+ * Browsers silently drop tabs and newlines in URLs ("/<TAB>/evil.example" becomes
+ * "//evil.example"), so control characters are removed before checking, and the
+ * result is resolved like the browser would and must stay on the same origin.
+ */
 export function safeNextPath(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return "/";
-  return raw;
+  if (!raw) return "/";
+  // eslint-disable-next-line no-control-regex
+  const cleaned = raw.replace(/[\u0000-\u001F\u007F]/g, "");
+  if (!cleaned.startsWith("/") || cleaned.startsWith("//") || cleaned.startsWith("/\\")) return "/";
+  const base = "http://same-origin.invalid";
+  try {
+    const url = new URL(cleaned, base);
+    if (url.origin !== base) return "/";
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return "/";
+  }
 }
 
 // ---------------------------------------------------------------- fetch patch

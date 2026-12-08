@@ -23,6 +23,10 @@ describe("safeNextPath", () => {
     ["//evil.example", "/"],
     [String.raw`/\evil.example`, "/"],
     ["javascript:alert(1)", "/"],
+    ["/\t/evil.example", "/"], // the browser drops the tab, leaving //evil.example
+    ["/\n/evil.example", "/"],
+    ["/\r\\evil.example", "/"], // becomes /\evil.example, which browsers treat as //evil.example
+    ["/%2F%2Fevil.example", "/%2F%2Fevil.example"], // stays an encoded path on this site
   ])("%s -> %s", async (raw, expected) => {
     const { safeNextPath } = await freshAuth();
     expect(safeNextPath(raw)).toBe(expected);

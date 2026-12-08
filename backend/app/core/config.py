@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     OCR_MAX_IMAGES: int = 15             # embedded images OCR'd per document
     TABLES_ENABLED: bool = True
     MAX_UPLOAD_MB: int = 25
+    MAX_PDF_PAGES: int = 1000            # longer PDFs are refused (parsing every page is costly)
+    MAX_CHUNKS_PER_DOCUMENT: int = 20000 # a safety cap on rows and embeddings per document
 
     # Authentication & access control (Phase 15). Off by default so local
     # single-user development keeps working; production refuses to start without it.

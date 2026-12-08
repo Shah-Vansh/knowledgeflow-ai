@@ -15,11 +15,12 @@ import logging
 import random
 import uuid
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
-from app.db.models import Chunk, Document, EvalResult, EvalRun, EvalSet, Experiment, Workspace
+from app.db.models import Chunk, Document, EvalResult, EvalRun, EvalSet, Experiment, Workspace, WorkspaceMember
 from app.rag.chunker import chunk_text
 from app.rag.embeddings import get_embedding_provider
 from app.rag.evaluation import EvalConfig, run_evaluation
@@ -120,9 +121,28 @@ def _delete_workspace(db: Session, workspace_id: int) -> None:
     db.commit()
 
 
-def purge_temporary_workspaces(db: Session) -> int:
-    """Removes temporary workspaces left behind by a crashed run."""
-    stale = db.query(Workspace.id).filter(Workspace.name.startswith(TEMP_PREFIX, autoescape=True)).all()
+# A chunking variant finishes well within this; anything older was left by a crashed run.
+# Younger ones may belong to a run still in progress (another user's), so they are kept.
+TEMP_WORKSPACE_MAX_AGE = timedelta(hours=1)
+
+
+def is_reserved_workspace_name(name: str) -> bool:
+    """Users may not create workspaces that look like temporary ones (they would be purged)."""
+    return name.strip().lower().startswith(TEMP_PREFIX)
+
+
+def purge_temporary_workspaces(db: Session, min_age: Optional[timedelta] = TEMP_WORKSPACE_MAX_AGE) -> int:
+    """
+    Removes temporary workspaces left behind by a crashed run: named with TEMP_PREFIX, with
+    no members (real workspaces always have an owner) and older than `min_age` (None = any age).
+    """
+    query = db.query(Workspace.id).filter(
+        Workspace.name.startswith(TEMP_PREFIX, autoescape=True),
+        ~db.query(WorkspaceMember).filter(WorkspaceMember.workspace_id == Workspace.id).exists(),
+    )
+    if min_age is not None:
+        query = query.filter(Workspace.created_at < datetime.now(timezone.utc) - min_age)
+    stale = query.all()
     for (workspace_id,) in stale:
         _delete_workspace(db, workspace_id)
     return len(stale)

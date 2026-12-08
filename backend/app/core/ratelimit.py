@@ -40,6 +40,25 @@ class SlidingWindowLimiter:
             hits.append(now)
             return True, 0
 
+    def is_blocked(self, key: str, limit: int, window: float = WINDOW_SECONDS) -> Tuple[bool, int]:
+        """Like hit(), but only looks: (blocked, retry_after_seconds), recording nothing."""
+        if limit <= 0:
+            return True, int(window)
+        now = self._clock()
+        with self._lock:
+            hits = self._hits.get(key)
+            if not hits:
+                return False, 0
+            while hits and hits[0] <= now - window:
+                hits.popleft()
+            if len(hits) >= limit:
+                return True, max(1, math.ceil(hits[0] + window - now))
+            return False, 0
+
+    def clear(self, key: str) -> None:
+        with self._lock:
+            self._hits.pop(key, None)
+
     def _prune(self, now: float, window: float) -> None:
         for key in [k for k, v in self._hits.items() if not v or v[-1] <= now - window]:
             del self._hits[key]

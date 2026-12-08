@@ -10,6 +10,7 @@ from app.api.deps import DEFAULT_WORKSPACE_ID, get_db, require_workspace
 from app.core.access import ROLES, current_user
 from app.core.security import normalize_email
 from app.db.models import Document, User, Workspace, WorkspaceMember
+from app.rag.experiments import is_reserved_workspace_name
 
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 
@@ -64,6 +65,8 @@ def create_workspace(payload: WorkspaceCreate, request: Request, db: Session = D
     name = " ".join(payload.name.split())
     if not name:
         raise HTTPException(status_code=422, detail="Workspace name must not be empty")
+    if is_reserved_workspace_name(name):
+        raise HTTPException(status_code=422, detail="Workspace names may not start with \"__exp__\" (reserved)")
 
     existing = db.query(Workspace).filter(func.lower(Workspace.name) == name.lower()).first()
     if existing:

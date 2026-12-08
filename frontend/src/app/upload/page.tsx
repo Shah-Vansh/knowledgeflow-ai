@@ -250,6 +250,8 @@ export default function UploadPage() {
                 <Field label="Chunk size">
                   <input
                     type="number"
+                    min={50}
+                    max={4000}
                     value={chunkSize}
                     onChange={(e) => setChunkSize(Number(e.target.value))}
                     className={inputClass}
@@ -258,6 +260,8 @@ export default function UploadPage() {
                 <Field label="Overlap">
                   <input
                     type="number"
+                    min={0}
+                    max={2000}
                     value={overlap}
                     onChange={(e) => setOverlap(Number(e.target.value))}
                     className={inputClass}

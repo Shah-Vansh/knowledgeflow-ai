@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 import pytest
 from fastapi.testclient import TestClient
 
@@ -43,7 +44,7 @@ def workspace_ids():
     cleanup_workspaces(ids)
     session = SessionLocal()                     # a failed test must never leave a temporary workspace behind
     try:
-        purge_temporary_workspaces(session)
+        purge_temporary_workspaces(session, min_age=None)
     finally:
         session.close()
 
@@ -218,7 +219,7 @@ def test_a_failing_run_still_removes_the_temporary_workspace(db_session, chunkin
 
 
 def test_stale_temporary_workspaces_are_purged(db_session, workspace_ids):
-    stale = Workspace(name=f"{TEMP_PREFIX}leftover")
+    stale = Workspace(name=f"{TEMP_PREFIX}leftover", created_at=datetime.now(timezone.utc) - timedelta(hours=3))
     db_session.add(stale)
     db_session.commit()
     document = Document(filename="old.txt", status="processed", workspace_id=stale.id)
@@ -231,7 +232,7 @@ def test_stale_temporary_workspaces_are_purged(db_session, workspace_ids):
 
 
 def test_starting_a_chunking_variant_cleans_up_a_crashed_runs_leftovers(db_session, world):
-    stale = Workspace(name=f"{TEMP_PREFIX}crashed")
+    stale = Workspace(name=f"{TEMP_PREFIX}crashed", created_at=datetime.now(timezone.utc) - timedelta(hours=3))
     db_session.add(stale)
     db_session.commit()
     db_session.add(Document(filename="leftover.txt", status="processed", workspace_id=stale.id))

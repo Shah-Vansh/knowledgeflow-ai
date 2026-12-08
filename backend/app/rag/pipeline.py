@@ -9,7 +9,7 @@ from app.db.models import Document, Chunk
 from app.rag.chunker import chunk_text
 from app.rag.embeddings import get_embedding_provider
 from app.rag.llm import LLMProvider, get_llm_provider
-from app.rag.multimodal import IMAGE_EXTENSIONS, chunk_table, extract_elements
+from app.rag.multimodal import IMAGE_EXTENSIONS, IngestRejected, chunk_table, extract_elements
 from app.rag.query_transform import (
     normalize_transforms,
     plan_search_jobs,
@@ -104,6 +104,11 @@ def ingest_document(
                 texts = chunk_text(element.text, strategy=strategy, chunk_size=chunk_size, overlap=overlap)
             for piece in texts:
                 all_pieces.append((piece, element.page_number, element.kind, element.confidence))
+            if len(all_pieces) > settings.MAX_CHUNKS_PER_DOCUMENT:
+                raise IngestRejected(
+                    f"The document would produce more than {settings.MAX_CHUNKS_PER_DOCUMENT} chunks "
+                    f"(MAX_CHUNKS_PER_DOCUMENT); use a larger chunk size."
+                )
 
         if not all_pieces:
             document.status = "failed"
@@ -134,10 +139,23 @@ def ingest_document(
         db.commit()
 
     except Exception as exc:
-        logger.error("Ingestion failed for %s: %s", filename, exc)
+        try:
+            report_so_far = document.ingest_report   # read before the rollback expires it
+        except Exception:
+            report_so_far = None
+        db.rollback()  # discard chunks added before the failure (and a broken transaction)
         document.status = "failed"
-        if document.ingest_report is None:
-            document.ingest_report = {"notes": [f"Processing failed: {type(exc).__name__}: {exc}"[:300]]}
+        if isinstance(exc, IngestRejected):
+            logger.warning("Ingestion refused for %s: %s", filename, exc)
+            note = str(exc)
+        else:
+            # The full error (which may quote SQL, file paths or document text) goes only to the
+            # server log; users see the error type.
+            logger.exception("Ingestion failed for %s", filename)
+            note = f"Processing failed ({type(exc).__name__}). Details are in the server log."
+        report = dict(report_so_far or {})
+        report["notes"] = list(report.get("notes") or []) + [note]
+        document.ingest_report = report
         db.commit()
 
     return document

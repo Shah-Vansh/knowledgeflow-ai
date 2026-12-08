@@ -2,7 +2,7 @@ from dataclasses import asdict
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, require_workspace
@@ -15,18 +15,21 @@ from app.rag.retriever import retrieve_bm25, retrieve_top_k
 router = APIRouter(tags=["query"])
 
 
+MAX_QUESTION_CHARS = 2000  # keeps prompts (and LLM cost) bounded
+
+
 class QueryRequest(BaseModel):
-    question: str
-    document_ids: Optional[List[int]] = None
+    question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
+    document_ids: Optional[List[int]] = Field(default=None, max_length=100)
     transforms: Optional[List[str]] = None  # None = server default (QUERY_TRANSFORMS)
     workspace_id: Optional[int] = None      # None = search every workspace
 
 
 class RetrieveDebugRequest(BaseModel):
-    question: str
-    k: int = 5
-    similarity_threshold: Optional[float] = None
-    document_ids: Optional[List[int]] = None
+    question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
+    k: int = Field(default=5, ge=1, le=50)
+    similarity_threshold: Optional[float] = Field(default=None, ge=0.0, le=2.0)
+    document_ids: Optional[List[int]] = Field(default=None, max_length=100)
     mode: str = "hybrid"  # "dense" | "sparse" | "hybrid"
     rerank: bool = False  # hybrid mode only
     transforms: Optional[List[str]] = None  # hybrid mode only; None = no transformation
