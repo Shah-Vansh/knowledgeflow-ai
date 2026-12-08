@@ -1,0 +1,26 @@
+# Web API
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+python-multipart==0.0.34
+pydantic-settings==2.16.4
+SQLAlchemy==2.1.10
+
+# Login
+PyJWT==2.15.1
+argon2-cffi==25.1.0
+cryptography==51.0.1
+
+# PDFs, vector store, LLM
+pymupdf==2.2
+chromadb==1.5.9
+groq==1.7.0
+
+# Google (Gmail, Docs, Sheets) through MCP
+mcp==1.30.0
+httpx==0.29.0
+google-api-python-client==2.204.0
+google-auth==2.63.3
+google-auth-oauthlib==1.5.0
+
+# Tests
+pytest==9.2.0

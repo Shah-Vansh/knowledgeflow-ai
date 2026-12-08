@@ -18,7 +18,10 @@ PATTERNS = {
     "github token": re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}"),
     "aws access key": re.compile(r"AKIA[0-9A-Z]{16}"),
     "private key": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
-    "jwt secret assignment": re.compile(r"JWT_SECRET\s*=\s*['\"]?[A-Za-z0-9_\-+/=]{16,}"),
+    "google oauth client secret": re.compile(r"GOCSPX-[A-Za-z0-9_-]{20,}"),
+    "google refresh token": re.compile(r"1//0[A-Za-z0-9_-]{30,}"),
+    "secret assignment": re.compile(
+        r"(?:JWT_SECRET|MCP_SHARED_SECRET|GOOGLE_CLIENT_SECRET)\s*=\s*['\"]?[A-Za-z0-9_\-+/=]{16,}"),
     # placeholders such as kf_password / yourpassword / <password> are allowed
     "password in database url": re.compile(
         r"postgres(?:ql)?(?:\+\w+)?://[^:\s/]+:(?![^@\s]*(?:pass|your|change|example|<))[^@\s]{4,}@",
