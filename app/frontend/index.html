@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KnowledgeFlow</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <!-- Sign in / register -->
+  <section id="auth-view" class="auth hidden">
+    <form id="auth-form" class="card auth-card">
+      <h1>KnowledgeFlow</h1>
+      <p class="muted">Chat with your PDFs, Gmail and Google Docs.</p>
+      <label>Email <input id="auth-email" type="email" autocomplete="username" required maxlength="254"></label>
+      <label>Password <input id="auth-password" type="password" autocomplete="current-password" required minlength="10" maxlength="256"></label>
+      <p id="auth-error" class="error hidden" role="alert"></p>
+      <button id="auth-submit" type="submit" class="primary">Log in</button>
+      <button id="auth-toggle" type="button" class="link">No account? Register</button>
+    </form>
+  </section>
+
+  <!-- The app -->
+  <section id="app-view" class="layout hidden">
+    <aside class="sidebar">
+      <button id="new-chat" class="primary wide">+ New chat</button>
+      <nav id="chat-list" class="chat-list" aria-label="Chats"></nav>
+      <div class="sidebar-footer">
+        <button id="open-documents" class="wide">My PDFs</button>
+        <button id="google-button" class="wide">Connect Google Account</button>
+        <button id="open-usage" class="wide">Usage log</button>
+        <div class="account">
+          <span id="account-email" class="muted small"></span>
+          <button id="logout" class="link small">Log out</button>
+          <button id="delete-account" class="link small danger">Delete account</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="chat">
+      <header class="chat-header">
+        <h2 id="chat-title">New chat</h2>
+        <div class="chat-actions">
+          <button id="rename-chat" class="link small" disabled>Rename</button>
+          <button id="delete-chat" class="link small danger" disabled>Delete</button>
+        </div>
+      </header>
+      <div id="messages" class="messages" aria-live="polite"></div>
+
+      <form id="composer" class="composer">
+        <div id="chips" class="chips"></div>
+        <div class="composer-row">
+          <button id="attach-button" type="button" title="Attach PDFs: the answer comes only from them">PDF</button>
+          <button id="at-button" type="button" title="Reference a Google Doc, Sheet or email">@</button>
+          <textarea id="message-input" rows="2" maxlength="20000"
+            placeholder="Ask about your PDFs, or type @ to reference a Google Doc, Sheet or email"></textarea>
+          <button id="send-button" type="submit" class="primary">Send</button>
+        </div>
+        <p id="composer-hint" class="muted small">Without attachments the answer uses all your PDFs.</p>
+      </form>
+    </main>
+  </section>
+
+  <!-- Dialogs -->
+  <dialog id="documents-dialog">
+    <div class="dialog-head"><h3>My PDFs</h3><button class="link close">Close</button></div>
+    <form id="upload-form" class="upload">
+      <input id="upload-input" type="file" accept="application/pdf,.pdf" required>
+      <button type="submit" class="primary">Upload</button>
+    </form>
+    <p id="upload-status" class="muted small"></p>
+    <ul id="document-list" class="list"></ul>
+  </dialog>
+
+  <dialog id="attach-dialog">
+    <div class="dialog-head"><h3>Attach PDFs</h3><button class="link close">Done</button></div>
+    <p class="muted small">The next answer will use only the PDFs you tick.</p>
+    <ul id="attach-list" class="list"></ul>
+  </dialog>
+
+  <dialog id="reference-dialog">
+    <div class="dialog-head"><h3>Reference with @</h3><button class="link close">Close</button></div>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" data-kind="doc">Google Docs</button>
+      <button type="button" class="tab" data-kind="sheet">Google Sheets</button>
+      <button type="button" class="tab" data-kind="email">Gmail</button>
+    </div>
+    <input id="reference-query" type="search" placeholder="Search by title (or Gmail search)" maxlength="100">
+    <p id="reference-status" class="muted small"></p>
+    <ul id="reference-results" class="list"></ul>
+  </dialog>
+
+  <dialog id="usage-dialog">
+    <div class="dialog-head"><h3>Usage log</h3><button class="link close">Close</button></div>
+    <ul id="usage-list" class="list"></ul>
+  </dialog>
+
+  <dialog id="pdf-dialog" class="pdf-dialog">
+    <div class="dialog-head"><h3 id="pdf-title">PDF</h3><button class="link close">Close</button></div>
+    <iframe id="pdf-frame" title="PDF viewer"></iframe>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+</body>
+</html>

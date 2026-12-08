@@ -13,5 +13,5 @@ data/
 .pytest_cache/
 
 # leftovers of the old version (see the v1-full tag)
-backend/
-frontend/
+/backend/
+/frontend/
