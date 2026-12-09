@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app import vectorstore
+from app import keyword_index, vectorstore
 from app.config import settings
 from app.db import iso, User, get_db
 from app.google_oauth import NO_PASSWORD, GoogleNotConfigured, disconnect, redeem_login_code, start_login
@@ -127,6 +127,7 @@ def delete_account(body: DeleteConfirm, request: Request, user: User = Depends(c
         raise HTTPException(status_code=401, detail="Wrong password")
     disconnect(db, user.id)                      # revoke Google access too (best effort)
     vectorstore.delete_user(user.id)
+    keyword_index.delete_user(user.id)
     shutil.rmtree(user_upload_dir(user.id), ignore_errors=True)
     db.delete(user)                              # documents, chats, messages and usage rows cascade
     db.commit()

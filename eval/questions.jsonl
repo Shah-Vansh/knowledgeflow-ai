@@ -1,0 +1,55 @@
+{"id": "t1", "type": "paraphrase", "question": "Who has to sign off on a trip abroad?", "file": "travel-policy.pdf", "page": 1, "answer_contains": ["director"]}
+{"id": "t2", "type": "paraphrase", "question": "When am I allowed to fly business class?", "file": "travel-policy.pdf", "page": 1, "answer_contains": ["10 hours"]}
+{"id": "t3", "type": "exact", "question": "What is NWT-SKY-77 used for?", "file": "travel-policy.pdf", "page": 1, "answer_contains": ["Skyway"]}
+{"id": "t4", "type": "exact", "question": "What is the hotel limit per night in Paris?", "file": "travel-policy.pdf", "page": 2, "answer_contains": ["210"]}
+{"id": "t5", "type": "paraphrase", "question": "How much money do I get for food each day when travelling to another country?", "file": "travel-policy.pdf", "page": 2, "answer_contains": ["60"]}
+{"id": "t6", "type": "paraphrase", "question": "Can I take a cab late at night?", "file": "travel-policy.pdf", "page": 2, "answer_contains": ["22:00"]}
+{"id": "t7", "type": "paraphrase", "question": "How much is paid for driving my own car?", "file": "travel-policy.pdf", "page": 2, "answer_contains": ["0.30"]}
+{"id": "t8", "type": "paraphrase", "question": "What is the deadline for handing in my travel costs?", "file": "travel-policy.pdf", "page": 3, "answer_contains": ["30 days"]}
+{"id": "t9", "type": "exact", "question": "What number do I call about a lost corporate card?", "file": "travel-policy.pdf", "page": 3, "answer_contains": ["0800-555-0199"]}
+{"id": "t10", "type": "exact", "question": "What is the monthly limit of the corporate credit card?", "file": "travel-policy.pdf", "page": 3, "answer_contains": ["3,000"]}
+{"id": "s1", "type": "paraphrase", "question": "How long does my password need to be?", "file": "it-security.pdf", "page": 1, "answer_contains": ["14 characters"]}
+{"id": "s2", "type": "paraphrase", "question": "Can I use text message codes for two-step login?", "file": "it-security.pdf", "page": 1, "answer_contains": ["7 days"]}
+{"id": "s3", "type": "exact", "question": "What is MobileGuard?", "file": "it-security.pdf", "page": 1, "answer_contains": ["device management"]}
+{"id": "s4", "type": "paraphrase", "question": "How fast must I report that my work laptop was stolen?", "file": "it-security.pdf", "page": 1, "answer_contains": ["1 hour"]}
+{"id": "s5", "type": "exact", "question": "What is the SOC extension number?", "file": "it-security.pdf", "page": 2, "answer_contains": ["7700"]}
+{"id": "s6", "type": "paraphrase", "question": "What happens if I click on a fake test email from the security team?", "file": "it-security.pdf", "page": 2, "answer_contains": ["training"]}
+{"id": "s7", "type": "paraphrase", "question": "Can I put confidential files in my private Dropbox?", "file": "it-security.pdf", "page": 2, "answer_contains": ["personal cloud"]}
+{"id": "s8", "type": "exact", "question": "Who is Daniel Okafor?", "file": "it-security.pdf", "page": 2, "answer_contains": ["Information Security"]}
+{"id": "l1", "type": "paraphrase", "question": "How many vacation days do full-time staff get each year?", "file": "leave-policy.pdf", "page": 1, "answer_contains": ["26"]}
+{"id": "l2", "type": "paraphrase", "question": "Can I move leftover holiday to next year?", "file": "leave-policy.pdf", "page": 1, "answer_contains": ["5"]}
+{"id": "l3", "type": "paraphrase", "question": "Is the office open at Christmas?", "file": "leave-policy.pdf", "page": 1, "answer_contains": ["24 December"]}
+{"id": "l4", "type": "exact", "question": "What is PeopleHub?", "file": "leave-policy.pdf", "page": 1, "answer_contains": ["HR portal"]}
+{"id": "l5", "type": "paraphrase", "question": "When do I need a note from a doctor when I am ill?", "file": "leave-policy.pdf", "page": 2, "answer_contains": ["fourth day"]}
+{"id": "l6", "type": "paraphrase", "question": "How much leave does a father get when his baby is born?", "file": "leave-policy.pdf", "page": 2, "answer_contains": ["6 weeks"]}
+{"id": "l7", "type": "paraphrase", "question": "Do I get a day off when I move to a new home?", "file": "leave-policy.pdf", "page": 2, "answer_contains": ["1 day"]}
+{"id": "l8", "type": "exact", "question": "Who is Sofia Lindqvist?", "file": "leave-policy.pdf", "page": 2, "answer_contains": ["Head of People"]}
+{"id": "r1", "type": "paraphrase", "question": "What address do I open to set up the router?", "file": "router-manual.pdf", "page": 1, "answer_contains": ["192.168.8.1"]}
+{"id": "r2", "type": "paraphrase", "question": "What does an orange internet light mean on the router?", "file": "router-manual.pdf", "page": 1, "answer_contains": ["internet connection"]}
+{"id": "r3", "type": "exact", "question": "What does error E-203 mean?", "file": "router-manual.pdf", "page": 2, "answer_contains": ["PPPoE"]}
+{"id": "r4", "type": "exact", "question": "How do I fix E-206?", "file": "router-manual.pdf", "page": 2, "answer_contains": ["10 cm"]}
+{"id": "r5", "type": "exact", "question": "What is error E-207 on the AX-500?", "file": "router-manual.pdf", "page": 2, "answer_contains": ["64"]}
+{"id": "r6", "type": "paraphrase", "question": "How do I wipe the router back to how it came from the shop?", "file": "router-manual.pdf", "page": 2, "answer_contains": ["10 seconds"]}
+{"id": "r7", "type": "paraphrase", "question": "At what time does the router look for new software?", "file": "router-manual.pdf", "page": 2, "answer_contains": ["03:00"]}
+{"id": "r8", "type": "paraphrase", "question": "How long is the router guaranteed for?", "file": "router-manual.pdf", "page": 2, "answer_contains": ["3 year"]}
+{"id": "q1", "type": "paraphrase", "question": "How much did the company earn in the third quarter?", "file": "q3-report.pdf", "page": 1, "answer_contains": ["48.6"]}
+{"id": "q2", "type": "paraphrase", "question": "Which region grew the fastest and why?", "file": "q3-report.pdf", "page": 1, "answer_contains": ["Manchester"]}
+{"id": "q3", "type": "exact", "question": "How many ErgoSeat chairs were sold?", "file": "q3-report.pdf", "page": 1, "answer_contains": ["21,500"]}
+{"id": "q4", "type": "exact", "question": "What was the revenue of Southern Europe?", "file": "q3-report.pdf", "page": 1, "answer_contains": ["11.4"]}
+{"id": "q5", "type": "paraphrase", "question": "How many people work at the company now?", "file": "q3-report.pdf", "page": 2, "answer_contains": ["1,860"]}
+{"id": "q6", "type": "paraphrase", "question": "What share of sales came through the website?", "file": "q3-report.pdf", "page": 2, "answer_contains": ["41"]}
+{"id": "q7", "type": "paraphrase", "question": "What sales do they expect next quarter?", "file": "q3-report.pdf", "page": 2, "answer_contains": ["52"]}
+{"id": "q8", "type": "exact", "question": "When does the Lyon warehouse open?", "file": "q3-report.pdf", "page": 2, "answer_contains": ["November"]}
+{"id": "b1", "type": "paraphrase", "question": "Which gloves should I wear when handling strong acids?", "file": "lab-safety.pdf", "page": 1, "answer_contains": ["neoprene"]}
+{"id": "b2", "type": "paraphrase", "question": "Where are flammable liquids kept?", "file": "lab-safety.pdf", "page": 1, "answer_contains": ["yellow"]}
+{"id": "b3", "type": "paraphrase", "question": "How high may the fume hood window be opened?", "file": "lab-safety.pdf", "page": 1, "answer_contains": ["45"]}
+{"id": "b4", "type": "paraphrase", "question": "Can I put out a burning solvent with water?", "file": "lab-safety.pdf", "page": 2, "answer_contains": ["CO2"]}
+{"id": "b5", "type": "paraphrase", "question": "How long should I rinse my eyes after a chemical splash?", "file": "lab-safety.pdf", "page": 2, "answer_contains": ["15 minutes"]}
+{"id": "b6", "type": "exact", "question": "What goes into the red cans?", "file": "lab-safety.pdf", "page": 2, "answer_contains": ["halogenated"]}
+{"id": "b7", "type": "exact", "question": "What is extension 4455 for?", "file": "lab-safety.pdf", "page": 2, "answer_contains": ["emergency"]}
+{"id": "n1", "type": "unanswerable", "question": "What is the company's policy on bringing dogs to the office?"}
+{"id": "n2", "type": "unanswerable", "question": "How do I configure a VPN on Linux?"}
+{"id": "n3", "type": "unanswerable", "question": "Who won the football world cup in 2022?"}
+{"id": "n4", "type": "unanswerable", "question": "What is the recipe for chocolate cake?"}
+{"id": "n5", "type": "unanswerable", "question": "What are the company's share price and dividend?"}
+{"id": "n6", "type": "unanswerable", "question": "How do I connect the router to a satellite dish?"}

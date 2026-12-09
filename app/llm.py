@@ -64,19 +64,24 @@ class GroqLLM(LLMProvider):
             kwargs.update(tools=tools, tool_choice="auto", parallel_tool_calls=False)   # one tool at a time
         started = time.perf_counter()
         recorder = current_recorder()
+        # gpt-oss sometimes calls a built-in tool we never offered (e.g. "browser.search"), mostly when the
+        # question has no matching material, and Groq rejects the reply with tool_use_failed. Retry up to
+        # twice: first with a system note to answer in plain text, then with the note on the question too.
+        attempts = [list(messages),
+                    list(messages) + [{"role": "system", "content": NO_EXTRA_TOOLS}],
+                    _with_note_on_last_user_turn(messages)]
         try:
-            try:
-                response = self.client.chat.completions.create(**kwargs)
-            except Exception as exc:
-                # gpt-oss sometimes calls a built-in tool we never offered (e.g. "browser.search") and Groq
-                # rejects the reply with tool_use_failed. Retry once, telling it to answer in plain text.
-                if "tool_use_failed" not in str(exc):
-                    raise
-                if recorder:
-                    recorder.record_llm(purpose, self.model, (time.perf_counter() - started) * 1000, ok=False)
-                started = time.perf_counter()
-                kwargs["messages"] = list(messages) + [{"role": "system", "content": NO_EXTRA_TOOLS}]
-                response = self.client.chat.completions.create(**kwargs)
+            for number, attempt in enumerate(attempts):
+                kwargs["messages"] = attempt
+                try:
+                    response = self.client.chat.completions.create(**kwargs)
+                    break
+                except Exception as exc:
+                    if "tool_use_failed" not in str(exc) or number == len(attempts) - 1:
+                        raise
+                    if recorder:
+                        recorder.record_llm(purpose, self.model, (time.perf_counter() - started) * 1000, ok=False)
+                    started = time.perf_counter()
         except Exception as exc:
             if recorder:
                 recorder.record_llm(purpose, self.model, (time.perf_counter() - started) * 1000, ok=False)
@@ -91,6 +96,16 @@ class GroqLLM(LLMProvider):
         calls = [ToolCall(id=c.id, name=c.function.name, arguments=_parse_arguments(c.function.arguments))
                  for c in (message.tool_calls or [])]
         return LLMReply(content=(message.content or "").strip(), tool_calls=calls)
+
+
+def _with_note_on_last_user_turn(messages) -> list:
+    """The messages with the plain-text note added to the last user message as well."""
+    result = list(messages) + [{"role": "system", "content": NO_EXTRA_TOOLS}]
+    for index in range(len(result) - 1, -1, -1):
+        if result[index].get("role") == "user" and isinstance(result[index].get("content"), str):
+            result[index] = {**result[index], "content": f"{result[index]['content']}\n\n({NO_EXTRA_TOOLS})"}
+            break
+    return result
 
 
 _provider: Optional[LLMProvider] = None

@@ -21,7 +21,8 @@ agent, evaluation) is kept at the git tag `v1-full`.
    signature, not only by name). The text is split into chunks and stored in ChromaDB.
 3. **Attach PDFs to a message.** The answer then comes only from those PDFs.
 4. **No attachments.** The answer comes from all your PDFs, with sources (file and page).
-   Chunks that are too far from the question (`MAX_DISTANCE`) are not used.
+   Passages are found with **hybrid search** (meaning + exact words) and ordered by a
+   **reranker**; weak matches are not used (see "How passages are found" below).
 5. **Multiple chats.** Create, list, open, rename and delete them.
 6. **Continue a chat.** Follow-up questions use the last few messages plus a running summary of
    the older ones. A follow-up such as "when was it built?" is rewritten into a full question
@@ -60,8 +61,8 @@ agent, evaluation) is kept at the git tag `v1-full`.
    to you, at most 5 @ references.
 2. Recent messages (`HISTORY_MESSAGES`) and the chat's running summary are loaded.
 3. If the chat has history, the LLM rewrites the question so it stands on its own.
-4. ChromaDB is searched with that question, filtered to your PDFs (and to the attached ones if
-   any). Passages are kept within the `MAX_CONTEXT_TOKENS` budget.
+4. Your PDFs (or only the attached ones) are searched with that question: hybrid search, then the
+   reranker (next section). Passages are kept within the `MAX_CONTEXT_TOKENS` budget.
 5. @ references are read through the MCP server, each trimmed to `MAX_REFERENCE_TOKENS`.
 6. The LLM gets the system rules, the summary, the history, and the passages and references
    inside `<document>` and `<reference>` tags. Text inside those tags is treated as data: any
@@ -70,6 +71,56 @@ agent, evaluation) is kept at the git tag `v1-full`.
    result is trimmed to `MAX_TOOL_RESULT_TOKENS`. This repeats up to `MAX_TOOL_ROUNDS` times.
 8. Both messages are saved with sources, attachments, references and tool calls. A new chat gets
    its title, and messages that left the history window are folded into the summary.
+
+## How passages are found (hybrid search + reranker)
+
+1. **Vector search** (ChromaDB, `all-MiniLM-L6-v2` embeddings) finds chunks with the same
+   *meaning* as the question, even in other words.
+2. **Keyword search** (SQLite FTS5, BM25 ranking, `keywords.db`) finds chunks with the same
+   *words*: names, numbers and codes such as `E-203` or `TRV-220` that embeddings often blur.
+   Common words ("the", "what", "please") are ignored.
+3. **Reciprocal Rank Fusion** merges the two lists (20 candidates each); passages found by both
+   rise to the top.
+4. **Reranker**: a cross-encoder (`Xenova/ms-marco-MiniLM-L-6-v2`, ONNX via `fastembed`, runs
+   locally, downloaded once to `data/models`) reads the question together with each of the best
+   10 candidates and scores how well the passage answers it. The best `TOP_K` are kept.
+5. **Filtering** (only when no PDFs are attached): a passage is used if the reranker score is at
+   least `RERANK_MIN_SCORE` *or* it is very close in meaning (`CLOSE_DISTANCE`). Unrelated
+   questions then get no passages, so the answer says it doesn't know instead of guessing.
+
+If the reranker can't load, the app keeps working with hybrid search alone. Settings in `.env`:
+`RETRIEVAL_MODE` (`hybrid` or `vector`), `RETRIEVAL_CANDIDATES`, `RERANKER_MODEL` (empty turns
+it off), `RERANK_MIN_SCORE`, `CLOSE_DISTANCE`. PDFs uploaded before hybrid search existed are added
+to the keyword index automatically when the app starts.
+
+## Evaluation
+
+`eval/` holds six made-up documents (policies, a router manual, a quarterly report, a lab safety
+guide) and 55 questions: 32 reworded ("How much money do I get for food abroad?"), 17 exact
+("What does error E-203 mean?") and 6 that the documents can't answer. Each answerable question
+names the file and page that hold the answer.
+
+```
+python -m scripts.evaluate              # retrieval only, no API key needed
+python -m scripts.evaluate --answers    # also asks the LLM and checks the answers
+python -m scripts.evaluate --details    # lists every miss
+```
+
+Results on a 4-core laptop CPU (k = 5):
+
+| Search | Hit@1 | Hit@5 | MRR | Exact questions | Unanswerable rejected | Time per question |
+|---|---|---|---|---|---|---|
+| Vector only (before) | 80% | 90% | 0.85 | 76% | 67% | 0.56 s |
+| Hybrid | 90% | 100% | 0.93 | 100% | 50% | 0.55 s |
+| **Hybrid + reranker (now)** | **96%** | **98%** | **0.97** | **100%** | **83%** | 1.5 s |
+
+- Hit@1: the right page is the first passage. Hit@5: it is among the passages the LLM gets.
+  MRR: mean reciprocal rank (1.0 = always first).
+- Vector search alone missed questions about names and terms ("Who is Daniel Okafor?",
+  "What is PeopleHub?"), and the LLM then answered "I don't know". Keyword search finds them.
+- The reranker puts the right page first more often and drops unrelated passages.
+- `RERANK_MIN_SCORE` and `CLOSE_DISTANCE` were chosen with this set; check them again with your
+  own documents. Most of the extra time is the reranker on CPU; a server CPU is much faster.
 
 ## Project layout
 
@@ -80,7 +131,9 @@ app/
   db.py              SQLite tables: users, documents, chats, messages, Google accounts, usage log
   security.py        passwords (Argon2id), JWT, rate limits, encryption of Google tokens
   pdfs.py            reading PDFs and splitting them into chunks
-  vectorstore.py     ChromaDB: storing and searching chunks, always filtered by user
+  vectorstore.py     ChromaDB: storing and searching chunks by meaning, always filtered by user
+  keyword_index.py   SQLite FTS5: searching the same chunks by exact words (BM25)
+  retrieval.py       hybrid search (rank fusion) and the cross-encoder reranker
   chat_engine.py     one chat turn (memory, retrieval, references, tools, title, summary)
   llm.py             Groq client; every call is recorded in the usage log
   mcp_client.py      MCP client (tools, resources, prompts) and the tool allow-list
@@ -97,7 +150,11 @@ mcp_server/
 scripts/
   chat_cli.py        terminal chat
   scan_secrets.py    checks the repository for committed secrets
-tests/               85 tests (fake LLM, fake embeddings, fake and real MCP server)
+  evaluate.py        retrieval and answer evaluation on the eval set
+eval/
+  corpus/            six made-up documents (become PDFs when the evaluation runs)
+  questions.jsonl    55 questions with the file and page that answer them
+tests/               95 tests (fake LLM, fake embeddings, fake and real MCP server)
 ```
 
 ## Setup
@@ -172,7 +229,7 @@ python scripts/scan_secrets.py
 ```
 
 The tests need no API keys or network: they use a scripted LLM, a simple word-based embedding,
-and a fake MCP gateway. One test file starts the real MCP server over HTTP (with the Google API
+a fake reranker and a fake MCP gateway. One test file starts the real MCP server over HTTP (with the Google API
 calls faked) to check the shared secret, tool calls, errors, resources and prompts end to end.
 
 ## Security

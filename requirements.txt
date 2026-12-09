@@ -14,6 +14,7 @@ cryptography==51.0.1
 pymupdf==2.2
 chromadb==1.5.9
 groq==1.7.0
+fastembed==0.9.1          # the cross-encoder reranker (ONNX, runs locally)
 
 # Google (Gmail, Docs, Sheets) through MCP
 mcp==1.30.0

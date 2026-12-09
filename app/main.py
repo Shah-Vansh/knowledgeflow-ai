@@ -3,6 +3,7 @@
 Run it with:  uvicorn app.main:app --port 8000
 """
 import logging
+import threading
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -10,6 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
+from app import retrieval
 from app.db import init_db
 from app.routes import auth, chats, documents, google, prompts, usage
 from app.security import security_problems
@@ -77,6 +79,9 @@ def create_app() -> FastAPI:
     if problems:
         raise RuntimeError("Refusing to start: " + "; ".join(problems))
     init_db()
+    if settings.RETRIEVAL_WARM_UP:
+        # Loads the reranker model and fills the keyword index for older PDFs, without delaying start-up.
+        threading.Thread(target=retrieval.warm_up, name="retrieval-warm-up", daemon=True).start()
 
     app = FastAPI(title="KnowledgeFlow", version="2.0",
                   docs_url=None if settings.is_production else "/docs", redoc_url=None,

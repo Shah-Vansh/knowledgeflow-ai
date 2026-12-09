@@ -33,7 +33,15 @@ class Settings(BaseSettings):
 
     # Retrieval
     TOP_K: int = 5
-    MAX_DISTANCE: float = 0.75                 # cosine distance; farther chunks are not used
+    MAX_DISTANCE: float = 0.75                 # cosine distance; farther chunks are not used (without the reranker)
+    RETRIEVAL_MODE: str = "hybrid"             # "hybrid" (vector + keyword) or "vector"
+    RETRIEVAL_CANDIDATES: int = 10             # best fused candidates that the reranker reads
+    RERANKER_MODEL: str = "Xenova/ms-marco-MiniLM-L-6-v2"   # cross-encoder; empty turns reranking off
+    # Without attachments a passage is kept if the reranker is confident OR it is very close in
+    # meaning. Both values were tuned with scripts/evaluate.py; check them again with your own PDFs.
+    RERANK_MIN_SCORE: float = -8.0
+    CLOSE_DISTANCE: float = 0.65
+    RETRIEVAL_WARM_UP: bool = True             # load the reranker and build the keyword index at start-up
 
     # Token limits (estimated as characters / 4)
     MAX_MESSAGE_TOKENS: int = 1000             # a longer chat message is refused with 413

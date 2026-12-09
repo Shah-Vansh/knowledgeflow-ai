@@ -6,7 +6,7 @@ from typing import List, Optional
 
 from sqlalchemy.orm import Session
 
-from app import vectorstore
+from app import retrieval, vectorstore
 from app.config import settings
 from app.db import Chat, Document, Message, User, utcnow
 from app.google_oauth import access_token
@@ -138,11 +138,10 @@ def _context_block(passages: List[vectorstore.Passage], references: List[tuple])
 def retrieve(user: User, query: str, attached: List[int], has_documents: bool) -> List[vectorstore.Passage]:
     if not has_documents:
         return []
-    passages = vectorstore.search(user.id, query, settings.TOP_K, document_ids=attached or None)
-    if not attached:
-        # Without attachments, far-away chunks are noise. With attachments the user chose the
-        # documents ("summarize this PDF"), so their best chunks are used even if they're far.
-        passages = [p for p in passages if p.distance <= settings.MAX_DISTANCE]
+    # Hybrid search + reranker (retrieval.py). Without attachments weak matches are noise and are
+    # dropped; with attachments the user chose the documents ("summarize this PDF"), so their best
+    # passages are used even if they're weak.
+    passages = retrieval.search(user.id, query, settings.TOP_K, document_ids=attached or None, strict=not attached)
     budget, kept = settings.MAX_CONTEXT_TOKENS, []
     for passage in passages:
         cost = estimate_tokens(passage.text) + 20
@@ -169,7 +168,9 @@ def read_references(db: Session, user: User, references: List[Reference]) -> Lis
 
 def _source(passage: vectorstore.Passage) -> dict:
     return {"document_id": passage.document_id, "filename": passage.filename, "page": passage.page,
-            "snippet": passage.text[:240], "distance": round(passage.distance, 3)}
+            "snippet": passage.text[:240],
+            "distance": None if passage.distance is None else round(passage.distance, 3),
+            "score": None if passage.score is None else round(passage.score, 3)}
 
 
 def run_tools(db: Session, user: User, llm: LLMProvider, messages: List[dict], tools: Optional[List[dict]]):

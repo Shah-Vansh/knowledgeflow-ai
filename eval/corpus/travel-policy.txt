@@ -1,0 +1,28 @@
+Northwind Traders - Travel and Expense Policy (Policy TRV-220, version 4)
+
+1. Purpose and scope
+This policy applies to every employee and contractor of Northwind Traders who travels on company business. It explains how trips are approved, how tickets and hotels are booked, which costs the company pays and how money is paid back. Managers are responsible for checking that their team follows it.
+
+2. Approval before travel
+Every trip must be approved in the TravelDesk portal before any booking is made. Domestic trips need approval from the direct manager. International trips need approval from the direct manager and from the department director. Trips longer than 14 nights also need approval from the Chief Financial Officer. A trip that was booked without approval will not be reimbursed.
+
+3. Booking flights
+Flights are booked through the company travel agency, Skyway Corporate Travel, using the code NWT-SKY-77. Economy class is the standard for all flights. Premium economy is allowed for a single flight leg longer than 6 hours. Business class is allowed only for flights longer than 10 hours and only with director approval. Employees must book at least 14 days before the trip when possible; late bookings must be explained in the portal.
+<<<PAGE>>>
+4. Hotels
+Hotels should be booked through Skyway Corporate Travel as well. The company has preferred hotel agreements in most large cities. The nightly hotel limit is 180 euros in Berlin, 210 euros in Paris, 250 euros in London and 160 euros in Madrid. In all other cities the limit is 140 euros per night. Breakfast is included in the hotel limit. Mini-bar costs, room movies and spa services are never reimbursed.
+
+5. Daily allowance (per diem)
+For each full travel day the employee receives a daily meal allowance. The per diem is 45 euros for domestic travel and 60 euros for international travel. On the first and last day of a trip half of the per diem is paid. If a meal is provided by a conference or a client, the per diem for that day is reduced by 15 euros per meal.
+
+6. Ground transport
+Public transport is preferred. Taxis and ride-sharing are allowed between 22:00 and 06:00, when carrying heavy equipment, or when no public transport is available. A rental car must be the compact category unless four or more employees travel together. Private car use is paid at 0.30 euros per kilometre.
+<<<PAGE>>>
+7. Expense claims and reimbursement
+Expense claims are submitted in the TravelDesk portal within 30 days after the trip ends. Every cost above 25 euros needs a receipt; a photo of the receipt is accepted. Claims are checked by the Finance team and paid with the next monthly salary. Claims submitted more than 90 days after the trip are rejected.
+
+8. Corporate card
+Employees who travel more than six times a year can request a corporate credit card. The card has a monthly limit of 3,000 euros and may only be used for business expenses. Lost cards must be reported within 24 hours to the card hotline 0800-555-0199.
+
+9. Exceptions
+Exceptions to this policy must be requested by email to travel.exceptions@northwind.example and need written approval from Finance before the trip. Questions about this policy can be sent to the Travel Desk team.

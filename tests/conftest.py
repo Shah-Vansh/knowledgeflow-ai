@@ -12,6 +12,7 @@ os.environ.setdefault("DATA_DIR", tempfile.mkdtemp(prefix="kf-tests-"))
 os.environ["GROQ_API_KEY"] = ""
 os.environ["GOOGLE_CLIENT_ID"] = ""
 os.environ["GOOGLE_CLIENT_SECRET"] = ""
+os.environ["RETRIEVAL_WARM_UP"] = "false"
 
 import pymupdf  # noqa: E402
 import pytest  # noqa: E402
@@ -19,7 +20,7 @@ from chromadb.api.types import EmbeddingFunction  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import db as app_db  # noqa: E402
-from app import mcp_client, vectorstore  # noqa: E402
+from app import mcp_client, retrieval, vectorstore  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.llm import LLMReply, ToolCall, set_llm  # noqa: E402
 from app.mcp_client import MCPToolError, MCPUnavailable  # noqa: E402
@@ -153,6 +154,7 @@ def client(tmp_path, monkeypatch, llm, gateway):
     monkeypatch.setattr(settings, "DATA_DIR", tmp_path)
     app_db.reset_engine()
     vectorstore.set_embedding_function(WordEmbedding())
+    retrieval.set_reranker(None)              # no model download in tests; tests that need one set a fake
     limiter.reset()
     from app.main import create_app
     with TestClient(create_app()) as test_client:

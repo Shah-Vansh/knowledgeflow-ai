@@ -1,0 +1,31 @@
+Aerolink AX-500 Wireless Router - User Manual (firmware 3.2)
+
+1. In the box
+The box contains the AX-500 router, a 12 V power adapter, one 1.5 metre network cable and this manual. The router supports Wi-Fi 6 on the 2.4 GHz and 5 GHz bands and has four gigabit LAN ports and one WAN port.
+
+2. First setup
+Connect the WAN port to your modem with the network cable and plug in the power adapter. Wait about two minutes until the Power light is steady. Connect to the network named AEROLINK-XXXX (the last four characters are printed on the label under the router) and open http://192.168.8.1 in a browser. The default admin password is printed on the same label. You will be asked to choose a new admin password of at least 10 characters.
+
+3. Status lights
+Power: steady white means the router is on; blinking white means it is starting or updating.
+Internet: steady blue means connected; amber means there is no internet connection; blinking amber means the router cannot get an address from the modem.
+Wi-Fi: steady blue means wireless is on; off means wireless was switched off with the Wi-Fi button on the side.
+<<<PAGE>>>
+4. Error codes
+The admin page shows an error code when something goes wrong.
+E-201: The WAN cable is not connected. Check the cable between the modem and the WAN port.
+E-202: The modem did not give an address. Restart the modem first, then the router.
+E-203: Wrong PPPoE user name or password. Check the details from your internet provider.
+E-204: The firmware download failed. Check the internet connection and try again later.
+E-205: The firmware file is damaged. Download it again from the Aerolink support site.
+E-206: The router is too hot. Make sure there are at least 10 cm of free space around it.
+E-207: Too many devices are connected. The AX-500 supports up to 64 devices at the same time.
+
+5. Factory reset
+To restore the factory settings, keep the device switched on and press the recessed Reset button on the back with a paper clip for 10 seconds, until the Power light blinks quickly. All settings, including the Wi-Fi name and passwords, are erased. The router restarts with the settings printed on the label.
+
+6. Firmware updates
+The router checks for new firmware every night at 03:00 and installs it automatically if Auto Update is on. An update takes about 4 minutes; do not switch the router off while the Power light blinks.
+
+7. Warranty and support
+The AX-500 has a warranty of 3 years from the date of purchase. Support is available at support.aerolink.example and by phone at +31 20 555 0142 on working days from 8:00 to 18:00.

@@ -176,13 +176,14 @@ def test_empty_llm_answer_gets_a_clear_message(client, llm):
 class _FakeCompletions:
     """Stands in for groq's client.chat.completions: fails first with the given error, then answers."""
 
-    def __init__(self, first_error):
+    def __init__(self, first_error, fail_times=1):
         self.first_error = first_error
+        self.fail_times = fail_times
         self.calls = []
 
     def create(self, **kwargs):
-        self.calls.append(kwargs)
-        if len(self.calls) == 1 and self.first_error:
+        self.calls.append(dict(kwargs))
+        if len(self.calls) <= self.fail_times and self.first_error:
             raise RuntimeError(self.first_error)
         message = type("Message", (), {"content": "Maria Lopez", "tool_calls": None})()
         return type("Response", (), {"choices": [type("Choice", (), {"message": message})()], "usage": None})()
@@ -203,6 +204,17 @@ def test_groq_retries_once_when_the_model_calls_a_tool_we_never_offered():
     assert reply.content == "Maria Lopez"
     assert len(completions.calls) == 2
     assert completions.calls[1]["messages"][-1]["role"] == "system"     # the retry tells it to answer in plain text
+
+
+def test_groq_tries_three_times_with_a_stronger_note_then_gives_up():
+    import pytest
+    from app.llm import LLMError
+
+    completions = _FakeCompletions("Error code: 400 - {'code': 'tool_use_failed'}", fail_times=3)
+    with pytest.raises(LLMError):
+        _groq_with(completions).chat([{"role": "user", "content": "What about dogs?"}], "answer")
+    assert len(completions.calls) == 3
+    assert "plain text" in completions.calls[2]["messages"][0]["content"]     # the note is on the question too
 
 
 def test_groq_does_not_retry_other_errors():

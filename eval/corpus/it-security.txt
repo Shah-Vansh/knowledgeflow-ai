@@ -1,0 +1,22 @@
+Northwind Traders - Information Security Policy (Policy SEC-114)
+
+1. Accounts and passwords
+Every employee receives a personal account. Accounts must never be shared. Passwords must be at least 14 characters long and must not be reused from other services. The company password manager, KeyVault, must be used to store work passwords. Passwords are changed only when there is a sign that they may be known to someone else; there is no fixed expiry period.
+
+2. Multi-factor authentication
+Multi-factor authentication (MFA) is required for email, the VPN, the HR system and all cloud services. The approved method is the Authenticator app; SMS codes are allowed only as a temporary backup for at most 7 days. Hardware security keys are required for administrators and for the Finance team.
+
+3. Laptops and phones
+All company laptops use full-disk encryption with BitLocker. Screens must lock automatically after 5 minutes without use. Company data may be stored on a personal phone only if the phone is enrolled in the device management system, MobileGuard. A lost or stolen device must be reported within 1 hour.
+<<<PAGE>>>
+4. Reporting security incidents
+Anyone who suspects a security incident must report it immediately to the Security Operations Centre. The SOC can be reached 24 hours a day at extension 7700 or by email at soc@northwind.example. Examples of incidents are a lost laptop, a suspicious login, malware, or data sent to the wrong person. Do not try to investigate an incident yourself and do not delete evidence.
+
+5. Phishing
+Suspicious emails must be reported with the Report Phishing button in Outlook. Never open attachments or links from unknown senders. The security team runs a phishing simulation every quarter; employees who click a simulated phishing link must complete a 20 minute training within 10 days.
+
+6. Data classification
+Information is classified as Public, Internal, Confidential or Restricted. Restricted data, such as salary data and customer payment details, may only be shared with named people and must be encrypted when sent outside the company. Confidential documents must not be uploaded to personal cloud storage.
+
+7. Breaches of this policy
+Breaches of this policy can lead to disciplinary action. The policy owner is the Chief Information Security Officer, Daniel Okafor. The policy is reviewed every 12 months.

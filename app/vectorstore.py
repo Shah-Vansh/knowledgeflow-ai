@@ -23,7 +23,8 @@ class Passage:
     page: int
     chunk_index: int
     text: str
-    distance: float
+    distance: Optional[float] = None      # cosine distance from the question; None when found only by keywords
+    score: Optional[float] = None         # reranker relevance score, when the reranker ran
 
 
 def set_embedding_function(function) -> None:
@@ -80,6 +81,21 @@ def delete_document(document_id: int) -> None:
 
 def delete_user(user_id: int) -> None:
     _get_collection().delete(where={"user_id": user_id})
+
+
+def all_chunks() -> List[dict]:
+    """Every stored chunk with its metadata (used to build the keyword index)."""
+    collection = _get_collection()
+    rows, offset, batch = [], 0, 1000
+    while True:
+        part = collection.get(include=["documents", "metadatas"], limit=batch, offset=offset)
+        for text, meta in zip(part["documents"], part["metadatas"]):
+            rows.append({"text": text, "user_id": int(meta["user_id"]), "document_id": int(meta["document_id"]),
+                         "filename": str(meta["filename"]), "page": int(meta["page"]),
+                         "chunk_index": int(meta["chunk_index"])})
+        if len(part["ids"]) < batch:
+            return rows
+        offset += batch
 
 
 def search(user_id: int, query: str, k: int, document_ids: Optional[List[int]] = None) -> List[Passage]:

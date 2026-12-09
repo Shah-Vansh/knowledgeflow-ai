@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
-from app import vectorstore
+from app import keyword_index, vectorstore
 from app.config import settings
 from app.db import iso, Document, User, get_db
 from app.pdfs import PDFError, chunk_pages, read_pdf
@@ -95,6 +95,7 @@ def upload_pdf(file: UploadFile = File(...), user: User = Depends(current_user),
         db.flush()                                    # gives the document its id
         try:
             vectorstore.add_chunks(user.id, document.id, filename, chunks)
+            keyword_index.add_chunks(user.id, document.id, filename, chunks)
             target = _stored_path(document)
             target.parent.mkdir(parents=True, exist_ok=True)
             os.replace(temp_path, target)
@@ -102,6 +103,7 @@ def upload_pdf(file: UploadFile = File(...), user: User = Depends(current_user),
         except Exception:
             db.rollback()
             vectorstore.delete_document(document.id)
+            keyword_index.delete_document(document.id)
             logger.exception("Storing PDF failed")
             raise HTTPException(status_code=500, detail="The PDF could not be stored. Details are in the server log.")
         return _document_out(document)
@@ -135,6 +137,7 @@ def view_document(document_id: int, user: User = Depends(current_user), db: Sess
 def delete_document(document_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     document = _owned(db, user, document_id)
     vectorstore.delete_document(document.id)
+    keyword_index.delete_document(document.id)
     _stored_path(document).unlink(missing_ok=True)
     db.delete(document)
     db.commit()
