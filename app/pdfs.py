@@ -5,6 +5,7 @@ from typing import List, Tuple
 
 import pymupdf
 
+from app import ocr
 from app.config import settings
 
 
@@ -16,6 +17,12 @@ class PDFError(ValueError):
 class PDFText:
     page_count: int
     pages: List[Tuple[int, str]]      # (page number from 1, text)
+    ocr_pages: int = 0                # how many pages were read with OCR
+
+
+def _needs_ocr(page, text: str) -> bool:
+    """A page with (almost) no text but with a picture on it: most likely a scan."""
+    return len(text) < settings.OCR_MIN_TEXT_CHARS and bool(page.get_images())
 
 
 def read_pdf(path: str) -> PDFText:
@@ -29,14 +36,35 @@ def read_pdf(path: str) -> PDFText:
             raise PDFError("The PDF is password-protected")
         if doc.page_count > settings.MAX_PDF_PAGES:
             raise PDFError(f"The PDF has {doc.page_count} pages; the limit is {settings.MAX_PDF_PAGES}")
-        pages = []
+        pages, scanned = [], []
         for number, page in enumerate(doc, start=1):
             text = page.get_text().strip()
-            if text:
+            if _needs_ocr(page, text):
+                scanned.append((number, page, text))
+            elif text:
                 pages.append((number, text))
+
+        read_with_ocr = 0
+        if scanned:
+            reader = ocr.get_reader()
+            if reader is None:
+                if not pages:
+                    raise PDFError("No text was found in the PDF (it looks like a scan, and OCR is turned off)")
+            elif len(scanned) > settings.OCR_MAX_PAGES:
+                raise PDFError(f"The PDF has {len(scanned)} scanned pages; at most {settings.OCR_MAX_PAGES} "
+                               "can be read with OCR")
+            else:
+                for number, page, text in scanned:
+                    png = page.get_pixmap(dpi=settings.OCR_DPI).tobytes("png")
+                    found = reader.read(png).strip()
+                    if len(found) > len(text):
+                        text, read_with_ocr = found, read_with_ocr + 1
+                    if text:
+                        pages.append((number, text))
+                pages.sort()
         if not pages:
-            raise PDFError("No text was found in the PDF (is it a scan? scanned PDFs need OCR, which isn't supported)")
-        return PDFText(page_count=doc.page_count, pages=pages)
+            raise PDFError("No text was found in the PDF")
+        return PDFText(page_count=doc.page_count, pages=pages, ocr_pages=read_with_ocr)
 
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")

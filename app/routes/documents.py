@@ -100,13 +100,15 @@ def upload_pdf(file: UploadFile = File(...), user: User = Depends(current_user),
             target.parent.mkdir(parents=True, exist_ok=True)
             os.replace(temp_path, target)
             db.commit()
+            if pdf.ocr_pages:
+                logger.info("Read %d scanned page(s) of document %d with OCR", pdf.ocr_pages, document.id)
         except Exception:
             db.rollback()
             vectorstore.delete_document(document.id)
             keyword_index.delete_document(document.id)
             logger.exception("Storing PDF failed")
             raise HTTPException(status_code=500, detail="The PDF could not be stored. Details are in the server log.")
-        return _document_out(document)
+        return {**_document_out(document), "ocr_pages": pdf.ocr_pages}
     finally:
         if os.path.exists(temp_path):
             os.unlink(temp_path)

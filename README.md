@@ -18,7 +18,8 @@ agent, evaluation) is kept at the git tag `v1-full`.
    email and connects Gmail and Docs in the same step. Accounts made this way have no password;
    to delete one you type your email to confirm.
 2. **PDFs.** Upload PDFs, then list, view and delete them. Only PDFs are accepted (checked by file
-   signature, not only by name). The text is split into chunks and stored in ChromaDB.
+   signature, not only by name). The text is split into chunks and stored in ChromaDB. Scanned
+   PDFs work too: pages that are only a picture are read with OCR (see below).
 3. **Attach PDFs to a message.** The answer then comes only from those PDFs.
 4. **No attachments.** The answer comes from all your PDFs, with sources (file and page).
    Passages are found with **hybrid search** (meaning + exact words) and ordered by a
@@ -93,6 +94,19 @@ If the reranker can't load, the app keeps working with hybrid search alone. Sett
 it off), `RERANK_MIN_SCORE`, `CLOSE_DISTANCE`. PDFs uploaded before hybrid search existed are added
 to the keyword index automatically when the app starts.
 
+## Scanned PDFs (OCR)
+
+A page with almost no text but with a picture on it is treated as a scan. It is rendered at
+`OCR_DPI` (200) and read with RapidOCR (ONNX text detection and recognition models that come
+with the `rapidocr-onnxruntime` package, so nothing extra is downloaded and no Tesseract install is
+needed). Pages that already have text are not sent to OCR, so normal PDFs are as fast as before.
+
+- About 4 to 6 seconds per scanned page on a 4-core CPU; the upload response says how many pages
+  were read with OCR (`ocr_pages`).
+- A PDF with more than `OCR_MAX_PAGES` (50) scanned pages is refused instead of blocking for minutes.
+- Works best with scans of 150 dpi or more; very low-resolution scans can lose spaces between words.
+- `OCR_ENABLED=false` turns it off; scans are then refused with a clear message.
+
 ## Evaluation
 
 `eval/` holds six made-up documents (policies, a router manual, a quarterly report, a lab safety
@@ -131,6 +145,7 @@ app/
   db.py              SQLite tables: users, documents, chats, messages, Google accounts, usage log
   security.py        passwords (Argon2id), JWT, rate limits, encryption of Google tokens
   pdfs.py            reading PDFs and splitting them into chunks
+  ocr.py             reading scanned pages with RapidOCR
   vectorstore.py     ChromaDB: storing and searching chunks by meaning, always filtered by user
   keyword_index.py   SQLite FTS5: searching the same chunks by exact words (BM25)
   retrieval.py       hybrid search (rank fusion) and the cross-encoder reranker
@@ -154,7 +169,7 @@ scripts/
 eval/
   corpus/            six made-up documents (become PDFs when the evaluation runs)
   questions.jsonl    55 questions with the file and page that answer them
-tests/               95 tests (fake LLM, fake embeddings, fake and real MCP server)
+tests/               103 tests (fake LLM, fake embeddings, fake and real MCP server)
 ```
 
 ## Setup

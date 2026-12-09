@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     # PDFs
     MAX_UPLOAD_MB: int = 20
     MAX_PDF_PAGES: int = 500
+    OCR_ENABLED: bool = True          # read scanned pages (only a picture, no text) with OCR
+    OCR_MAX_PAGES: int = 50           # OCR takes a few seconds a page, so big scans are refused
+    OCR_DPI: int = 200
+    OCR_MIN_TEXT_CHARS: int = 20      # a page with less text than this and a picture on it is treated as a scan
+    OCR_MIN_CONFIDENCE: float = 0.5
     CHUNK_SIZE: int = 800                      # characters per chunk
     CHUNK_OVERLAP: int = 100
 
