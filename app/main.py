@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.db import init_db
-from app.routes import auth, chats, documents, google, usage
+from app.routes import auth, chats, documents, google, prompts, usage
 from app.security import security_problems
 
 logger = logging.getLogger("app")
@@ -99,7 +99,7 @@ def create_app() -> FastAPI:
     # A PDF upload plus multipart overhead; everything else is far smaller.
     app.add_middleware(BodySizeLimit, max_bytes=(settings.MAX_UPLOAD_MB + 1) * 1024 * 1024)
 
-    for module in (auth, documents, chats, google, usage):
+    for module in (auth, documents, chats, google, prompts, usage):
         app.include_router(module.router)
 
     @app.get("/api/health")

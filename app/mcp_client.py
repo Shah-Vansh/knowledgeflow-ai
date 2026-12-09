@@ -88,6 +88,29 @@ class MCPGateway:
 
         return self._run(google_token, action)
 
+    def list_prompts(self, google_token: str = "") -> List[dict]:
+        """The server's prompts: the / commands in the chat box."""
+        async def action(session):
+            result = await session.list_prompts()
+            return [{"name": p.name, "title": p.title or p.name, "description": p.description or "",
+                     "arguments": [{"name": a.name, "description": a.description or "", "required": bool(a.required)}
+                                   for a in p.arguments or []]}
+                    for p in result.prompts]
+
+        return self._run(google_token, action)
+
+    def get_prompt(self, name: str, arguments: dict, google_token: str = "") -> str:
+        """Fills in one prompt and returns its text (the user messages joined)."""
+        async def action(session):
+            try:
+                result = await session.get_prompt(name, arguments)
+            except Exception as exc:
+                raise MCPToolError(f"Could not use the /{name} command: {exc}")
+            return "\n\n".join(m.content.text for m in result.messages
+                               if m.role == "user" and getattr(m.content, "text", None))
+
+        return self._run(google_token, action)
+
 
 def _is_tool_error(exc: BaseException) -> Optional[MCPToolError]:
     """Errors raised inside the session come back wrapped in exception groups."""

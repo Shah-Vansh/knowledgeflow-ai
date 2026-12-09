@@ -106,12 +106,14 @@
           <svg class="jump-arrow"><use href="#i-arrow-down"/></svg>
         </button>
         <div class="composer-card">
+          <div id="command-menu" class="command-menu hidden"></div>
           <div id="chips" class="chips"></div>
           <textarea id="message-input" rows="1" maxlength="20000"
-            placeholder="Ask about your PDFs, or type @ to add a Google Doc, Sheet or email"></textarea>
+            placeholder="Ask about your PDFs, type @ to add a Google Doc, Sheet or email, or / for commands"></textarea>
           <div class="composer-tools">
             <button id="attach-button" type="button" class="tool-button" title="Attach PDFs: the answer comes only from them"><svg><use href="#i-paperclip"/></svg><span>PDF</span></button>
             <button id="at-button" type="button" class="tool-button" title="Add a Google Doc, Sheet or email"><svg><use href="#i-at"/></svg></button>
+            <button id="slash-button" type="button" class="tool-button slash-button" title="Commands: type / for ready-made requests">/</button>
             <button id="send-button" type="submit" class="send-button"><span>Send</span><svg><use href="#i-send"/></svg></button>
           </div>
         </div>

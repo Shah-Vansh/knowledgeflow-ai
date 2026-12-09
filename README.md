@@ -44,6 +44,12 @@ agent, evaluation) is kept at the git tag `v1-full`.
     and tool call (purpose, time, tokens). You can see your own log in the UI.
 15. **Web UI** at `app/frontend/index.html` (served by the API at `/`), plus an optional terminal
     chat: `python -m scripts.chat_cli`.
+16. **/ commands (MCP prompts).** Type `/` at the start of the chat box (or click the / button) to
+    pick a ready-made request: `/summarize`, `/keypoints`, `/explain`, `/compare`, `/quiz`, `/email`,
+    `/doc` and `/inbox`. They are prompts on the MCP server: the app lists them with `prompts/list`,
+    asks for their arguments, fills them in with `prompts/get` and puts the text in the chat box so
+    you can read or change it before sending. They work without a Google account; `/email`, `/doc`
+    and `/inbox` then use the Google tools when sent.
 
 ## How a message is answered
 
@@ -74,21 +80,21 @@ app/
   vectorstore.py     ChromaDB: storing and searching chunks, always filtered by user
   chat_engine.py     one chat turn (memory, retrieval, references, tools, title, summary)
   llm.py             Groq client; every call is recorded in the usage log
-  mcp_client.py      MCP client and the tool allow-list
+  mcp_client.py      MCP client (tools, resources, prompts) and the tool allow-list
   google_oauth.py    Connect Google Account (OAuth 2.0 with PKCE) and token refresh
   references.py      @ references: URIs, pasted links, search URIs
   tokens.py          token estimate and trimming
   usage.py           usage log
-  routes/            auth, documents, chats, google (and @ search), usage
+  routes/            auth, documents, chats, google (and @ search), prompts (/ commands), usage
   frontend/          index.html, app.js, style.css
 mcp_server/
-  google_server.py   the MCP server: 7 tools and 6 resource templates
+  google_server.py   the MCP server: 7 tools, 6 resource templates and 8 prompts
   google_api.py      Gmail, Docs, Drive and Sheets calls
   markdown_docs.py   Markdown to Google Docs formatting, and back
 scripts/
   chat_cli.py        terminal chat
   scan_secrets.py    checks the repository for committed secrets
-tests/               69 tests (fake LLM, fake embeddings, fake and real MCP server)
+tests/               78 tests (fake LLM, fake embeddings, fake and real MCP server)
 ```
 
 ## Setup
@@ -162,7 +168,7 @@ python scripts/scan_secrets.py
 
 The tests need no API keys or network: they use a scripted LLM, a simple word-based embedding,
 and a fake MCP gateway. One test file starts the real MCP server over HTTP (with the Google API
-calls faked) to check the shared secret, tool calls, errors and resources end to end.
+calls faked) to check the shared secret, tool calls, errors, resources and prompts end to end.
 
 ## Security
 

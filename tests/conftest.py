@@ -95,6 +95,9 @@ class FakeGateway:
         self.down = False
         self.tool_output = '[{"id": "m1", "subject": "Invoice"}]'
         self.resources = {}
+        self.prompts = []
+        self.prompt_calls = []
+        self.prompt_error = None
 
     def call_tool(self, name, arguments, google_token):
         if self.down:
@@ -112,6 +115,17 @@ class FakeGateway:
         if uri not in self.resources:
             raise MCPToolError(f"Could not read {uri}")
         return self.resources[uri]
+
+    def list_prompts(self, google_token=""):
+        if self.down or self.prompt_error:
+            raise self.prompt_error or MCPUnavailable()
+        return self.prompts
+
+    def get_prompt(self, name, arguments, google_token=""):
+        if self.down or self.prompt_error:
+            raise self.prompt_error or MCPUnavailable()
+        self.prompt_calls.append((name, arguments))
+        return f"{name}: {arguments}"
 
 
 def tool_call(name, **arguments):

@@ -8,6 +8,7 @@ It stores nothing. Every request must carry two headers from the KnowledgeFlow a
 
 Tools (the LLM calls them):   gmail_search, gmail_read, gmail_create_draft,
                               gdocs_search, gdocs_read, gdocs_create, gdocs_edit
+Prompts (/ commands):        summarize, keypoints, explain, compare, quiz, email, doc, inbox
 Resources (@ references):     gdocs://search/{query}, gsheets://search/{query}, gmail://search/{query}
                               gdocs://documents/{id}, gsheets://spreadsheets/{id}, gmail://messages/{id}
 """
@@ -120,6 +121,71 @@ def spreadsheet(spreadsheet_id: str, ctx: Context) -> str:
 def email(message_id: str, ctx: Context) -> str:
     """One email: headers and body."""
     return g.gmail_read(_token(ctx), message_id)
+
+
+# ------------------------------------------------------------------ prompts (the / commands in the chat box)
+# They only build the message text, so they work without a Google token.
+
+def _about(topic: str) -> str:
+    topic = (topic or "").strip()
+    return f" about {topic}" if topic else ""
+
+
+@mcp.prompt(title="Summarize my PDFs")
+def summarize(topic: str = "") -> str:
+    """A short summary of the PDFs, optionally about one topic."""
+    return (f"Summarize my PDFs{_about(topic)} in one short paragraph, then list the 5 most important points. "
+            "Cite the file and page for every point.")
+
+
+@mcp.prompt(title="Key points")
+def keypoints(topic: str) -> str:
+    """The main facts, numbers and dates on a topic, as a list."""
+    return (f"List the key facts, numbers and dates in my PDFs{_about(topic)}. "
+            "One line each, with the file and page.")
+
+
+@mcp.prompt(title="Explain simply")
+def explain(topic: str) -> str:
+    """Explain something from the PDFs in plain words."""
+    return (f"Explain {topic.strip()} as if to someone new to it, using only what my PDFs say. "
+            "Use short sentences and one example, and cite the pages you used.")
+
+
+@mcp.prompt(title="Compare")
+def compare(first: str, second: str) -> str:
+    """Compare two documents or topics side by side."""
+    return (f"Compare {first.strip()} and {second.strip()} using my PDFs. "
+            "Give a table of the main differences and similarities, then a one-line conclusion. Cite the pages.")
+
+
+@mcp.prompt(title="Quiz me")
+def quiz(topic: str = "", count: str = "5") -> str:
+    """Practice questions with answers, to test yourself."""
+    number = count.strip() if count.strip().isdigit() and 1 <= int(count.strip()) <= 20 else "5"
+    return (f"Write {number} multiple-choice questions{_about(topic)} from my PDFs. "
+            "Give 4 options each, then list the answers at the end with the page each one comes from.")
+
+
+@mcp.prompt(name="email", title="Draft an email")
+def email_draft(to: str, about: str) -> str:
+    """Write a Gmail draft based on the PDFs (it is not sent)."""
+    return (f"Using my PDFs, write a short, polite email to {to.strip()} about {about.strip()}, "
+            "and save it as a Gmail draft. Show me the text you saved.")
+
+
+@mcp.prompt(name="doc", title="Make a Google Doc")
+def make_doc(title: str, about: str) -> str:
+    """Turn what the PDFs say into a new, formatted Google Doc."""
+    return (f"Create a Google Doc titled \"{title.strip()}\" with well-formatted notes about {about.strip()} "
+            "from my PDFs: headings, bullet points and a table where it helps. Give me the link.")
+
+
+@mcp.prompt(title="Search my email")
+def inbox(query: str) -> str:
+    """Find emails and sum up what they say."""
+    return (f"Search my Gmail for \"{query.strip()}\", read the most relevant emails "
+            "and sum up what they say, with the sender and date of each.")
 
 
 # ------------------------------------------------------------------ HTTP app with the shared-secret check

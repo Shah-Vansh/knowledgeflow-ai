@@ -255,6 +255,7 @@ async function openChat(chatId) {
 function newChat() {
   state.chatId = null;
   greeting = null;                      // a new chat gets a new greeting
+  closeCommandMenu();
   closeDrawer();
   renderChatList();
   setChatHeader("New chat");
@@ -542,6 +543,140 @@ function addReference(item) {
   $("message-input").focus();
 }
 
+// ------------------------------------------------------------------ / commands (the MCP server's prompts)
+// Typing "/" at the start of the chat box opens the list. A command fills the box with a ready-made request
+// that you can read and change before sending.
+
+const commands = { list: null, open: false, items: [], active: 0, form: null };
+
+function commandMenu() { return $("command-menu"); }
+
+function closeCommandMenu() {
+  commands.open = false;
+  commands.form = null;
+  commandMenu().classList.add("hidden");
+  commandMenu().replaceChildren();
+}
+
+async function loadCommands() {
+  if (commands.list) return commands.list;
+  commands.list = await api("/prompts");
+  return commands.list;
+}
+
+async function openCommandMenu(filter) {
+  commands.open = true;
+  commands.form = null;
+  commandMenu().classList.remove("hidden");
+  if (!commands.list) commandMenu().replaceChildren(el("div", { class: "command-empty", text: "Loading commands..." }));
+  try {
+    await loadCommands();
+  } catch (error) {
+    if (commands.open) commandMenu().replaceChildren(el("div", { class: "command-empty", text: error.message }));
+    return;
+  }
+  if (!commands.open || commands.form) return;
+  const word = filter.toLowerCase();
+  commands.items = commands.list.filter((c) => c.name.startsWith(word) || c.title.toLowerCase().includes(word));
+  commands.active = 0;
+  renderCommandList();
+}
+
+function renderCommandList() {
+  const menu = commandMenu();
+  if (!commands.items.length) {
+    menu.replaceChildren(el("div", { class: "command-empty", text: "No command with that name." }));
+    return;
+  }
+  menu.replaceChildren(
+    el("div", { class: "command-head" }, el("strong", { text: "Commands" }), "ready-made requests from the MCP server"),
+    ...commands.items.map((command, index) => el("button", {
+      type: "button", class: `command-item${index === commands.active ? " active" : ""}`,
+      onmousedown: (event) => event.preventDefault(),           // keep the focus in the chat box
+      onclick: () => chooseCommand(command),
+    }, el("span", { class: "command-name", text: `/${command.name}` }),
+      el("span", { class: "command-text" }, el("span", { class: "command-title", text: command.title }),
+        el("span", { class: "command-desc", text: command.description })))));
+  menu.querySelector(".command-item.active")?.scrollIntoView({ block: "nearest" });
+}
+
+function chooseCommand(command) {
+  if (!command.arguments.length) { useCommand(command, {}); return; }
+  commands.form = command;
+  const label = (name) => name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, " ");
+  const fields = command.arguments.map((arg) => {
+    const input = el("input", { type: "text", maxlength: "500", "data-name": arg.name, placeholder: arg.description || "" });
+    return el("label", {}, el("span", {}, label(arg.name), arg.required ? "" : el("span", { class: "muted", text: " (optional)" })), input);
+  });
+  const status = el("div", { class: "command-desc" });
+  const submit = () => {
+    const values = {};
+    for (const field of fields) {
+      const input = field.querySelector("input");
+      if (input.value.trim()) values[input.dataset.name] = input.value.trim();
+    }
+    const missing = command.arguments.find((arg) => arg.required && !values[arg.name]);
+    if (missing) { status.textContent = `Please fill in "${label(missing.name)}".`; return; }
+    useCommand(command, values, status);
+  };
+  const form = el("div", {
+    class: "command-form",
+    onkeydown: (event) => {
+      if (event.key === "Enter") { event.preventDefault(); submit(); }
+      if (event.key === "Escape") { event.preventDefault(); closeCommandMenu(); $("message-input").focus(); }
+    },
+  }, ...fields, status, el("div", { class: "command-actions" },
+    el("button", { type: "button", text: "Back", onclick: () => { $("message-input").focus(); openCommandMenu(command.name); } }),
+    el("button", { type: "button", class: "primary", text: "Insert", onclick: submit })));
+  commandMenu().replaceChildren(
+    el("div", { class: "command-head" }, el("strong", { text: `/${command.name}` }), command.description), form);
+  fields[0].querySelector("input").focus();
+}
+
+async function useCommand(command, values, status) {
+  if (status) status.textContent = "Filling in...";
+  try {
+    const result = await api(`/prompts/${command.name}`, { method: "POST", body: { arguments: values } });
+    closeCommandMenu();
+    const input = $("message-input");
+    const typed = input.value.trim();               // keep text the user wrote, unless it is just the "/name" they typed
+    input.value = !typed || /^\/[a-z0-9_]*$/i.test(typed) ? result.text : `${typed}
+
+${result.text}`;
+    autosize();
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  } catch (error) {
+    if (status) status.textContent = error.message; else toast(error.message);
+  }
+}
+
+function commandKeys(event) {
+  if (!commands.open || commands.form || !commands.items.length) {
+    if (commands.open && event.key === "Escape") { event.preventDefault(); closeCommandMenu(); return true; }
+    return false;
+  }
+  const count = commands.items.length;
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    commands.active = (commands.active + (event.key === "ArrowDown" ? 1 : count - 1)) % count;
+    renderCommandList();
+  } else if (event.key === "Enter" || event.key === "Tab") {
+    chooseCommand(commands.items[commands.active]);
+  } else if (event.key === "Escape") {
+    closeCommandMenu();
+  } else {
+    return false;
+  }
+  event.preventDefault();
+  return true;
+}
+
+function watchForCommand(input) {
+  const match = /^\/([a-z0-9_]*)$/i.exec(input.value);
+  if (match) openCommandMenu(match[1]);
+  else if (commands.open && !commands.form) closeCommandMenu();
+}
+
 // ------------------------------------------------------------------ documents
 
 async function loadDocuments() {
@@ -679,10 +814,12 @@ function bind() {
   $("delete-chat").addEventListener("click", deleteChat);
   $("composer").addEventListener("submit", sendMessage);
   $("message-input").addEventListener("keydown", (event) => {
+    if (commandKeys(event)) return;
     if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("composer").requestSubmit(); }
   });
   $("message-input").addEventListener("input", (event) => {
     autosize();
+    watchForCommand(event.target);
     // Typing "@" at the start of a word opens the reference picker.
     const input = event.target;
     const before = input.value.slice(0, input.selectionStart);
@@ -693,6 +830,16 @@ function bind() {
   });
   $("attach-button").addEventListener("click", openAttach);
   $("at-button").addEventListener("click", openReferences);
+  $("slash-button").addEventListener("click", () => {
+    const input = $("message-input");
+    if (commands.open) { closeCommandMenu(); input.focus(); return; }
+    if (!input.value.trim()) input.value = "/";
+    input.focus();
+    if (/^\/[a-z0-9_]*$/i.test(input.value)) watchForCommand(input); else openCommandMenu("");
+  });
+  document.addEventListener("click", (event) => {
+    if (commands.open && !event.target.closest(".composer-card")) closeCommandMenu();
+  });
   $("open-documents").addEventListener("click", () => { closeDrawer(); renderDocuments(); $("documents-dialog").showModal(); });
   $("upload-input").addEventListener("change", () => {
     const file = $("upload-input").files[0];
@@ -735,8 +882,8 @@ Promise.all([init().catch(() => {}), splashTime]).then(hideSplash);
 const phoneQuery = window.matchMedia("(max-width: 820px)");
 function fitPlaceholder() {
   document.getElementById("message-input").placeholder = phoneQuery.matches
-    ? "Ask about your PDFs, or type @"
-    : "Ask about your PDFs, or type @ to add a Google Doc, Sheet or email";
+    ? "Ask about your PDFs, or type @ or /"
+    : "Ask about your PDFs, type @ to add a Google Doc, Sheet or email, or / for commands";
 }
 phoneQuery.addEventListener("change", fitPlaceholder);
 fitPlaceholder();

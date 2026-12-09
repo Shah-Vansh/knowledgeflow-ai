@@ -109,3 +109,24 @@ def test_ids_and_recipients_are_validated():
     with pytest.raises(google_api.GoogleError):
         google_api.gmail_create_draft("tok", "a@b.com, c@d.com", "s", "b")
     assert google_api._drive_query(google_api.DOC_MIME, "it's") .endswith("name contains 'it\\'s'")
+
+
+def test_prompts_are_listed_with_their_arguments(fake_google):
+    prompts = {p["name"]: p for p in MCPGateway().list_prompts()}
+    assert set(prompts) == {"summarize", "keypoints", "explain", "compare", "quiz", "email", "doc", "inbox"}
+    assert prompts["compare"]["title"] == "Compare"
+    assert [(a["name"], a["required"]) for a in prompts["compare"]["arguments"]] == [("first", True), ("second", True)]
+    assert prompts["summarize"]["arguments"][0]["required"] is False
+
+
+def test_a_prompt_is_filled_in_without_a_google_token(fake_google):
+    text = MCPGateway().get_prompt("quiz", {"topic": "tax rules", "count": "3"})
+    assert "3 multiple-choice questions about tax rules" in text
+    assert fake_google == []                  # prompts never call Google
+
+
+def test_a_prompt_missing_a_required_argument_is_a_clear_error(fake_google):
+    with pytest.raises(MCPToolError):
+        MCPGateway().get_prompt("compare", {"first": "a.pdf"})
+    with pytest.raises(MCPToolError):
+        MCPGateway().get_prompt("no_such_prompt", {})
