@@ -126,6 +126,9 @@ label input { margin-top: 6px; font-weight: 400; }
 /* welcome screen */
 .empty { max-width: 760px; margin: 5vh auto 0; }
 .empty h3 { font-size: 28px; letter-spacing: -.02em; margin: 0 0 6px; }
+.empty h3.greeting { display: flex; align-items: center; gap: 12px; font-size: 32px; font-weight: 700; margin-bottom: 8px; }
+.greeting-mark { display: grid; place-items: center; flex: none; color: var(--accent); }
+.greeting-mark svg { width: 38px; height: 38px; }
 .empty .lead { margin: 0 0 22px; color: var(--muted); }
 .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .feature { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
@@ -269,6 +272,8 @@ dialog::backdrop { background: rgba(15, 27, 45, .45); }
 
 /* phones and small tablets: the sidebar becomes a drawer */
 @media (max-width: 820px) {
+  .empty h3.greeting { font-size: 25px; gap: 10px; }
+  .greeting-mark svg { width: 30px; height: 30px; }
   .layout { grid-template-columns: 1fr; }
   .only-mobile { display: inline-grid; }
   .sidebar { position: fixed; inset: 0 auto 0 0; width: min(290px, 85vw); z-index: 40; transform: translateX(-102%); transition: transform .22s ease; }

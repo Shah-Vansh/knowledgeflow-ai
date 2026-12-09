@@ -254,6 +254,7 @@ async function openChat(chatId) {
 
 function newChat() {
   state.chatId = null;
+  greeting = null;                      // a new chat gets a new greeting
   closeDrawer();
   renderChatList();
   setChatHeader("New chat");
@@ -295,7 +296,26 @@ function feature(iconName, title, text) {
     el("strong", { text: title }), el("span", { text }));
 }
 
+// A friendly greeting on a new chat: it depends on the time of day and changes with each new chat.
+const GREETINGS = {
+  morning: ["Good morning", "Morning, reader", "Fresh pages, fresh questions", "Coffee and a good PDF?"],
+  afternoon: ["Good afternoon", "Let's dig in", "What are we reading today?", "Back to the books"],
+  evening: ["Good evening", "Evening study session?", "Wind down with a good read", "One more question?"],
+  night: ["Hello, night owl", "Burning the midnight oil?", "Late-night reading?", "Still curious at this hour?"],
+  any: ["Let's find answers", "Ask away", "What's on your mind?", "Ready when you are", "Your PDFs are listening",
+    "Hello, curious mind", "Let's read between the lines", "Turn a page, ask a question"],
+};
+let greeting = null;
+
+function pickGreeting() {
+  const hour = new Date().getHours();
+  const part = hour >= 5 && hour < 12 ? "morning" : hour < 17 && hour >= 12 ? "afternoon" : hour < 22 && hour >= 17 ? "evening" : "night";
+  const options = [...GREETINGS[part], ...GREETINGS[part], ...GREETINGS.any];   // time-of-day ones come up twice as often
+  return options[Math.floor(Math.random() * options.length)];
+}
+
 function emptyState() {
+  greeting = greeting || pickGreeting();
   const docs = state.documents;
   const lead = docs.length
     ? `${docs.length} PDF${docs.length === 1 ? " is" : "s are"} ready. Ask a question and every answer comes with its sources.`
@@ -303,7 +323,7 @@ function emptyState() {
   const suggestions = docs.slice(0, 3).map((doc) => `Summarize ${doc.filename.replace(/\.pdf$/i, "")}`);
   if (docs.length > 1) suggestions.push("What do my PDFs have in common?");
   return el("div", { class: "empty" },
-    el("h3", { text: "Ask your documents" }),
+    el("h3", { class: "greeting" }, el("span", { class: "greeting-mark" }, icon("logo")), greeting),
     el("p", { class: "lead", text: lead }),
     el("div", { class: "features" },
       feature("file", "Search all PDFs", "Answers from every PDF you uploaded, with page sources."),
