@@ -60,8 +60,17 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
 let toastTimer;
 function toast(message) {
+  if (!message) return;
   const box = $("toast");
   box.textContent = message;
   box.classList.remove("hidden");
@@ -70,6 +79,7 @@ function toast(message) {
 }
 
 const show = (id, visible) => $(id).classList.toggle("hidden", !visible);
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const kb = (bytes) => bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 
 // Safe Markdown: text is escaped first, then a few patterns become tags.
@@ -95,8 +105,9 @@ function renderMarkdown(source) {
       i += 2;
       const rows = [];
       while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(cells(lines[i++]));
-      out.push("<table><thead><tr>" + head.map((c) => `<th>${inline(c)}</th>`).join("") + "</tr></thead><tbody>" +
-        rows.map((r) => "<tr>" + r.map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>").join("") + "</tbody></table>");
+      out.push('<div class="table-wrap"><table><thead><tr>' + head.map((c) => `<th>${inline(c)}</th>`).join("") +
+        "</tr></thead><tbody>" + rows.map((r) => "<tr>" + r.map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>").join("") +
+        "</tbody></table></div>");
       continue;
     }
     const heading = line.match(/^(#{1,6})\s+(.*)$/);
@@ -123,10 +134,24 @@ function renderMarkdown(source) {
   return out.join("");
 }
 
+// ------------------------------------------------------------------ menus and the mobile drawer
+
+function closeMenus() { $("account-menu").classList.add("hidden"); $("chat-menu").classList.add("hidden"); }
+function toggleMenu(id, event) {
+  event.stopPropagation();
+  const menu = $(id);
+  const open = menu.classList.contains("hidden");
+  closeMenus();
+  menu.classList.toggle("hidden", !open);
+}
+const openDrawer = () => $("app-view").classList.add("drawer-open");
+const closeDrawer = () => $("app-view").classList.remove("drawer-open");
+
 // ------------------------------------------------------------------ sign in
 
 function setAuthMode(registering) {
   state.registering = registering;
+  $("auth-heading").textContent = registering ? "Create your account" : "Sign in";
   $("auth-submit").textContent = registering ? "Create account" : "Log in";
   $("auth-toggle").textContent = registering ? "Have an account? Log in" : "No account? Register";
   $("auth-password").autocomplete = registering ? "new-password" : "current-password";
@@ -160,13 +185,15 @@ function signOut(message) {
   state.token = ""; state.email = ""; state.chatId = null;
   sessionStorage.removeItem("kf_token");
   sessionStorage.removeItem("kf_email");
+  closeMenus();
   show("app-view", false);
   show("auth-view", true);
   setAuthMode(false);
-  if (message) toast(message);
+  toast(message);
 }
 
 async function deleteAccount() {
+  closeMenus();
   const password = prompt("This deletes your account, PDFs, chats and Google connection. Enter your password to confirm:");
   if (!password) return;
   try {
@@ -182,17 +209,39 @@ async function loadChats() {
   renderChatList();
 }
 
+function chatGroup(dateText) {
+  const days = (Date.now() - new Date(dateText).getTime()) / 86400000;
+  if (days < 1 && new Date(dateText).toDateString() === new Date().toDateString()) return "Today";
+  if (days < 2) return "Yesterday";
+  if (days < 7) return "Previous 7 days";
+  return "Older";
+}
+
 function renderChatList() {
   const list = $("chat-list");
-  list.replaceChildren(...state.chats.map((chat) => el("button", {
-    class: chat.id === state.chatId ? "active" : "", title: chat.title, text: chat.title,
-    onclick: () => openChat(chat.id),
-  })));
+  const query = $("chat-search").value.trim().toLowerCase();
+  const chats = state.chats.filter((chat) => !query || chat.title.toLowerCase().includes(query));
+  if (!chats.length) {
+    list.replaceChildren(el("div", { class: "empty-list",
+      text: query ? "No chats match your search." : "No chats yet. Ask your first question." }));
+    return;
+  }
+  const nodes = [];
+  let current = null;
+  for (const chat of chats) {
+    const group = chatGroup(chat.updated_at);
+    if (group !== current) { nodes.push(el("div", { class: "group-label", text: group })); current = group; }
+    nodes.push(el("button", {
+      type: "button", class: chat.id === state.chatId ? "active" : "", title: chat.title, text: chat.title,
+      onclick: () => { closeDrawer(); openChat(chat.id); },
+    }));
+  }
+  list.replaceChildren(...nodes);
 }
 
 function setChatHeader(title) {
   $("chat-title").textContent = title || "New chat";
-  $("rename-chat").disabled = $("delete-chat").disabled = !state.chatId;
+  $("chat-menu-button").disabled = !state.chatId;
 }
 
 async function openChat(chatId) {
@@ -205,6 +254,7 @@ async function openChat(chatId) {
 
 function newChat() {
   state.chatId = null;
+  closeDrawer();
   renderChatList();
   setChatHeader("New chat");
   renderMessages([]);
@@ -212,6 +262,7 @@ function newChat() {
 }
 
 async function renameChat() {
+  closeMenus();
   const chat = state.chats.find((c) => c.id === state.chatId);
   const title = prompt("New title:", chat ? chat.title : "");
   if (!title || !title.trim()) return;
@@ -223,6 +274,7 @@ async function renameChat() {
 }
 
 async function deleteChat() {
+  closeMenus();
   if (!state.chatId || !confirm("Delete this chat?")) return;
   try {
     await api(`/chats/${state.chatId}`, { method: "DELETE" });
@@ -231,23 +283,50 @@ async function deleteChat() {
   } catch (error) { toast(error.message); }
 }
 
+function thread() {
+  const box = $("messages");
+  let inner = box.querySelector(".thread");
+  if (!inner) { inner = el("div", { class: "thread" }); box.replaceChildren(inner); }
+  return inner;
+}
+
+function feature(iconName, title, text) {
+  return el("div", { class: "feature" }, el("span", { class: "feature-icon" }, icon(iconName)),
+    el("strong", { text: title }), el("span", { text }));
+}
+
+function emptyState() {
+  const docs = state.documents;
+  const lead = docs.length
+    ? `${docs.length} PDF${docs.length === 1 ? " is" : "s are"} ready. Ask a question and every answer comes with its sources.`
+    : "Upload a PDF from \"My PDFs\" to start. Every answer comes with its sources.";
+  const suggestions = docs.slice(0, 3).map((doc) => `Summarize ${doc.filename.replace(/\.pdf$/i, "")}`);
+  if (docs.length > 1) suggestions.push("What do my PDFs have in common?");
+  return el("div", { class: "empty" },
+    el("h3", { text: "Ask your documents" }),
+    el("p", { class: "lead", text: lead }),
+    el("div", { class: "features" },
+      feature("file", "Search all PDFs", "Answers from every PDF you uploaded, with page sources."),
+      feature("paperclip", "Focus on some", "Attach PDFs to answer only from them."),
+      feature("at", "Gmail and Google Docs", "Type @ to add a Doc, Sheet or email.")),
+    suggestions.length ? el("div", { class: "suggest-label", text: "Try asking" }) : null,
+    suggestions.length ? el("div", { class: "suggestions" }, ...suggestions.map((text) => el("button", {
+      type: "button", onclick: () => { $("message-input").value = text; $("composer").requestSubmit(); },
+    }, icon("search"), text))) : null);
+}
+
 function renderMessages(messages) {
   const box = $("messages");
-  if (!messages.length) {
-    const hint = state.documents.length
-      ? `Ask anything about your ${state.documents.length} PDF${state.documents.length === 1 ? "" : "s"}.`
-      : "Upload a PDF from \"My PDFs\" to start, or ask about your Gmail and Google Docs.";
-    box.replaceChildren(el("div", { class: "empty" },
-      el("h3", { text: "Start a conversation" }), el("p", { class: "muted", text: hint })));
-    return;
-  }
-  box.replaceChildren(...messages.map(messageNode));
+  if (!messages.length) { box.replaceChildren(emptyState()); return; }
+  const inner = el("div", { class: "thread" }, ...messages.map(messageNode));
+  box.replaceChildren(inner);
   box.scrollTop = box.scrollHeight;
 }
 
 function messageNode(message) {
   const node = el("div", { class: `message ${message.role}` });
   if (message.role === "assistant") {
+    node.append(el("div", { class: "answer-head" }, el("span", { class: "brand-mark" }, icon("logo")), "KnowledgeFlow"));
     const body = el("div");
     body.innerHTML = renderMarkdown(message.content);   // escaped inside renderMarkdown
     node.append(body);
@@ -262,17 +341,48 @@ function messageNode(message) {
   for (const ref of message.references || []) {
     meta.append(el("span", { class: "badge", text: `@ ${ref.title || ref.uri}` }));
   }
+  if ((message.sources || []).length) meta.append(el("span", { class: "meta-label", text: "Sources" }));
   for (const source of message.sources || []) {
     meta.append(el("button", {
-      class: "badge", type: "button", title: source.snippet, text: `${source.filename} p.${source.page}`,
+      class: "badge", type: "button", title: source.snippet,
       onclick: () => viewPdf(source.document_id, source.filename),
-    }));
+    }, icon("file"), `${source.filename} · p.${source.page}`));
   }
   for (const call of message.tool_calls || []) {
-    meta.append(el("span", { class: "badge", text: `tool: ${call.name}${call.ok ? "" : " (failed)"}` }));
+    meta.append(el("span", { class: "badge tool", text: `${call.name}${call.ok ? "" : " (failed)"}` }));
   }
   if (meta.childElementCount) node.append(meta);
   return node;
+}
+
+// The loader: four dots that split and merge, the current step in words, and the seconds so far.
+function loaderNode({ hasReferences, hasAttachments }) {
+  const steps = [
+    hasAttachments ? "Reading the attached PDFs" : "Searching your PDFs",
+    ...(hasReferences ? ["Reading your @ references"] : []),
+    "Finding the relevant passages",
+    "Thinking",
+    "Writing the answer",
+  ];
+  const label = el("span", { class: "thinking-label", text: steps[0] });
+  const seconds = el("span", { class: "thinking-time", text: "0s" });
+  const node = el("div", { class: "message pending", role: "status" },
+    el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i"), el("i")), label, seconds);
+  const started = Date.now();
+  let step = 0;
+  node.timer = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - started) / 1000);
+    seconds.textContent = `${elapsed}s`;
+    const next = Math.min(Math.floor(elapsed / 2), steps.length - 1);  // a new step every 2 seconds, then stay on the last
+    if (next !== step) { step = next; label.textContent = steps[step]; }
+  }, 250);
+  return node;
+}
+
+function autosize() {
+  const input = $("message-input");
+  input.style.height = "auto";
+  input.style.height = `${Math.min(input.scrollHeight, 220)}px`;
 }
 
 async function sendMessage(event) {
@@ -282,57 +392,68 @@ async function sendMessage(event) {
   const content = input.value.trim();
   if (!content) return;
   state.sending = true;
+  updateJumpButton();
   $("send-button").disabled = true;
-  const box = $("messages");
-  if (box.querySelector(".empty")) box.replaceChildren();
+  const box = thread();
   const attachments = [...state.attached];
   const references = state.references.map((r) => ({ uri: r.uri, title: r.title }));
   box.append(messageNode({ role: "user", content, attachments, references }));
-  const pending = el("div", { class: "message assistant pending", text: "Thinking..." });
+  const pending = loaderNode({ hasReferences: references.length > 0, hasAttachments: attachments.length > 0 });
   box.append(pending);
-  box.scrollTop = box.scrollHeight;
+  input.value = "";
+  autosize();
+  $("messages").scrollTop = $("messages").scrollHeight;
+  let createdChat = null;
   try {
     if (!state.chatId) {
-      const chat = await api("/chats", { method: "POST", body: {} });
-      state.chatId = chat.id;
+      createdChat = await api("/chats", { method: "POST", body: {} });
+      state.chatId = createdChat.id;
     }
     const result = await api(`/chats/${state.chatId}/messages`, {
       method: "POST", body: { content, document_ids: attachments, references },
     });
     pending.replaceWith(messageNode(result.assistant_message));
-    input.value = "";
     state.attached.clear();
     state.references = [];
     renderChips();
     setChatHeader(result.chat.title);
     await loadChats();
   } catch (error) {
-    pending.className = "message assistant failed";
-    pending.textContent = error.message;   // clear error, never a made-up answer
+    pending.replaceWith(el("div", { class: "message failed", text: error.message }));  // clear error, never a made-up answer
+    if (!input.value) { input.value = content; autosize(); }                           // keep the text to edit and retry
+    if (createdChat) {                       // don't leave an empty chat behind when the first message fails
+      state.chatId = null;
+      api(`/chats/${createdChat.id}`, { method: "DELETE" }).catch(() => {});
+    }
   } finally {
+    clearInterval(pending.timer);
     state.sending = false;
+    updateJumpButton();
     $("send-button").disabled = false;
-    box.scrollTop = box.scrollHeight;
+    $("messages").scrollTop = $("messages").scrollHeight;
   }
 }
 
 // ------------------------------------------------------------------ attachments and @ references (chips)
 
+function chip(label, onRemove) {
+  return el("span", { class: "chip" }, label,
+    el("button", { type: "button", "aria-label": "Remove", onclick: onRemove }, icon("x")));
+}
+
 function renderChips() {
   const chips = [];
   for (const id of state.attached) {
     const doc = state.documents.find((d) => d.id === id);
-    if (!doc) continue;
-    chips.push(el("span", { class: "chip" }, `PDF: ${doc.filename}`,
-      el("button", { type: "button", "aria-label": "Remove", text: "x",
-        onclick: () => { state.attached.delete(id); renderChips(); } })));
+    if (doc) chips.push(chip(`PDF: ${doc.filename}`, () => { state.attached.delete(id); renderChips(); }));
   }
   state.references.forEach((ref, index) => {
-    chips.push(el("span", { class: "chip" }, `@ ${ref.title}`,
-      el("button", { type: "button", "aria-label": "Remove", text: "x",
-        onclick: () => { state.references.splice(index, 1); renderChips(); } })));
+    chips.push(chip(`@ ${ref.title}`, () => { state.references.splice(index, 1); renderChips(); }));
   });
   $("chips").replaceChildren(...chips);
+  const count = state.attached.size;
+  $("scope-chip").textContent = count ? `Using ${count} attached PDF${count === 1 ? "" : "s"}`
+    : state.documents.length === 1 ? "Using your 1 PDF" : state.documents.length ? `Using all ${state.documents.length} PDFs` : "No PDFs yet";
   $("composer-hint").textContent = state.attached.size
     ? "The answer will come only from the attached PDFs."
     : "Without attachments the answer uses all your PDFs.";
@@ -406,6 +527,7 @@ function addReference(item) {
 async function loadDocuments() {
   state.documents = await api("/documents");
   for (const id of [...state.attached]) if (!state.documents.some((d) => d.id === id)) state.attached.delete(id);
+  $("doc-count").textContent = state.documents.length || "";
   renderDocuments();
   renderChips();
 }
@@ -417,8 +539,9 @@ function renderDocuments() {
     return;
   }
   list.replaceChildren(...state.documents.map((doc) => el("li", {},
+    el("span", { class: "file-icon" }, icon("file")),
     el("div", { class: "grow" }, el("div", { class: "title", text: doc.filename }),
-      el("div", { class: "muted small", text: `${doc.page_count} pages, ${doc.chunk_count} chunks, ${kb(doc.size_bytes)}` })),
+      el("div", { class: "muted small", text: `${plural(doc.page_count, "page")} · ${plural(doc.chunk_count, "chunk")} · ${kb(doc.size_bytes)}` })),
     el("button", { type: "button", text: "View", onclick: () => viewPdf(doc.id, doc.filename) }),
     el("button", { type: "button", class: "danger", text: "Delete", onclick: () => deleteDocument(doc) }))));
 }
@@ -429,12 +552,14 @@ async function uploadPdf(event) {
   if (!file) return;
   const form = new FormData();
   form.append("file", file);
-  $("upload-status").textContent = `Uploading ${file.name}...`;
+  $("upload-status").textContent = `Uploading and indexing ${file.name}...`;
   try {
     const doc = await api("/documents", { method: "POST", form });
     $("upload-status").textContent = `${doc.filename}: ${doc.page_count} pages, ${doc.chunk_count} chunks stored.`;
     $("upload-form").reset();
+    $("upload-name").textContent = "Choose a PDF (up to 20 MB)";
     await loadDocuments();
+    if (!state.chatId) renderMessages([]);
   } catch (error) {
     $("upload-status").textContent = error.message;
   }
@@ -466,12 +591,14 @@ async function loadGoogle() {
   state.google = await api("/google/status");
   const button = $("google-button");
   button.disabled = !state.google.configured;
-  button.textContent = !state.google.configured ? "Google not set up on server"
-    : state.google.connected ? `Google: ${state.google.google_email || "connected"} (disconnect)`
-    : "Connect Google Account";
+  button.classList.toggle("connected", state.google.connected);
+  button.title = state.google.connected ? "Click to disconnect" : "";
+  $("google-label").textContent = !state.google.configured ? "Google not set up"
+    : state.google.connected ? (state.google.google_email || "Google connected") : "Connect Google";
 }
 
 async function googleButton() {
+  closeDrawer();
   try {
     if (state.google.connected) {
       if (!confirm("Disconnect your Google account?")) return;
@@ -488,14 +615,16 @@ async function googleButton() {
 // ------------------------------------------------------------------ usage log
 
 async function openUsage() {
+  closeDrawer();
   try {
     const rows = await api("/usage?limit=30");
     $("usage-list").replaceChildren(...(rows.length ? rows.map((row) => {
-      const llm = row.llm_calls.map((c) => `${c.purpose} ${Math.round(c.ms)}ms${c.ok ? "" : " failed"}`).join(", ");
-      const tools = row.tool_calls.map((c) => `${c.name}${c.ok ? "" : " failed"}`).join(", ");
+      const llm = row.llm_calls.map((c) => `${c.purpose} ${Math.round(c.ms)} ms${c.ok ? "" : " (failed)"}`).join(", ");
+      const tools = row.tool_calls.map((c) => `${c.name}${c.ok ? "" : " (failed)"}`).join(", ");
       return el("li", {}, el("div", { class: "grow" },
-        el("div", { text: `${new Date(row.started_at).toLocaleString()} - ${row.success ? "ok" : "failed"} - ${Math.round(row.duration_ms)} ms` }),
-        el("div", { class: "usage-calls", text: `LLM: ${llm || "none"}${tools ? ` | tools: ${tools}` : ""}` }),
+        el("div", {}, el("span", { class: row.success ? "status-dot" : "status-dot bad" }),
+          `${new Date(row.started_at).toLocaleString()} · ${(row.duration_ms / 1000).toFixed(1)} s`),
+        el("div", { class: "usage-calls", text: `LLM: ${llm || "none"}${tools ? ` · tools: ${tools}` : ""}` }),
         row.error ? el("div", { class: "usage-calls danger", text: row.error }) : null));
     }) : [el("li", { class: "muted", text: "No requests yet." })]));
     $("usage-dialog").showModal();
@@ -508,6 +637,7 @@ async function startApp() {
   show("auth-view", false);
   show("app-view", true);
   $("account-email").textContent = state.email;
+  $("account-avatar").textContent = (state.email || "?")[0];
   await Promise.all([loadDocuments(), loadChats(), loadGoogle()]);
   newChat();
 }
@@ -515,9 +645,16 @@ async function startApp() {
 function bind() {
   $("auth-form").addEventListener("submit", submitAuth);
   $("auth-toggle").addEventListener("click", () => setAuthMode(!state.registering));
+  $("account-button").addEventListener("click", (e) => toggleMenu("account-menu", e));
+  $("chat-menu-button").addEventListener("click", (e) => toggleMenu("chat-menu", e));
+  document.addEventListener("click", closeMenus);
   $("logout").addEventListener("click", () => signOut());
   $("delete-account").addEventListener("click", deleteAccount);
+  $("sidebar-open").addEventListener("click", openDrawer);
+  $("sidebar-close").addEventListener("click", closeDrawer);
+  $("backdrop").addEventListener("click", closeDrawer);
   $("new-chat").addEventListener("click", newChat);
+  $("chat-search").addEventListener("input", renderChatList);
   $("rename-chat").addEventListener("click", renameChat);
   $("delete-chat").addEventListener("click", deleteChat);
   $("composer").addEventListener("submit", sendMessage);
@@ -525,6 +662,7 @@ function bind() {
     if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("composer").requestSubmit(); }
   });
   $("message-input").addEventListener("input", (event) => {
+    autosize();
     // Typing "@" at the start of a word opens the reference picker.
     const input = event.target;
     const before = input.value.slice(0, input.selectionStart);
@@ -535,7 +673,11 @@ function bind() {
   });
   $("attach-button").addEventListener("click", openAttach);
   $("at-button").addEventListener("click", openReferences);
-  $("open-documents").addEventListener("click", () => { renderDocuments(); $("documents-dialog").showModal(); });
+  $("open-documents").addEventListener("click", () => { closeDrawer(); renderDocuments(); $("documents-dialog").showModal(); });
+  $("upload-input").addEventListener("change", () => {
+    const file = $("upload-input").files[0];
+    $("upload-name").textContent = file ? file.name : "Choose a PDF (up to 20 MB)";
+  });
   $("upload-form").addEventListener("submit", uploadPdf);
   $("google-button").addEventListener("click", googleButton);
   $("open-usage").addEventListener("click", openUsage);
@@ -560,3 +702,24 @@ async function init() {
 }
 
 init();
+
+// A shorter placeholder on phones so it fits on one line.
+const phoneQuery = window.matchMedia("(max-width: 820px)");
+function fitPlaceholder() {
+  document.getElementById("message-input").placeholder = phoneQuery.matches
+    ? "Ask about your PDFs, or type @"
+    : "Ask about your PDFs, or type @ to add a Google Doc, Sheet or email";
+}
+phoneQuery.addEventListener("change", fitPlaceholder);
+fitPlaceholder();
+
+// The round button above the composer: it shows when you have scrolled up, and jumps back to the latest message.
+function updateJumpButton() {
+  const box = $("messages");
+  const awayFromBottom = box.scrollHeight - box.scrollTop - box.clientHeight > 120;
+  $("jump-button").classList.toggle("hidden", !awayFromBottom);
+  $("jump-button").classList.toggle("busy", state.sending);
+}
+$("messages").addEventListener("scroll", updateJumpButton);
+$("jump-button").addEventListener("click", () => $("messages").scrollTo({ top: $("messages").scrollHeight, behavior: "smooth" }));
+new MutationObserver(updateJumpButton).observe($("messages"), { childList: true, subtree: true });

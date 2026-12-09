@@ -171,3 +171,45 @@ def test_empty_llm_answer_gets_a_clear_message(client, llm):
     headers = register(client)
     response = send(client, headers, new_chat(client, headers), "Hi")
     assert "couldn't produce an answer" in response.json()["assistant_message"]["content"]
+
+
+class _FakeCompletions:
+    """Stands in for groq's client.chat.completions: fails first with the given error, then answers."""
+
+    def __init__(self, first_error):
+        self.first_error = first_error
+        self.calls = []
+
+    def create(self, **kwargs):
+        self.calls.append(kwargs)
+        if len(self.calls) == 1 and self.first_error:
+            raise RuntimeError(self.first_error)
+        message = type("Message", (), {"content": "Maria Lopez", "tool_calls": None})()
+        return type("Response", (), {"choices": [type("Choice", (), {"message": message})()], "usage": None})()
+
+
+def _groq_with(completions):
+    from app.llm import GroqLLM
+
+    groq = object.__new__(GroqLLM)               # skip __init__: no API key or network needed
+    groq.model = "openai/gpt-oss-20b"
+    groq.client = type("Client", (), {"chat": type("Chat", (), {"completions": completions})()})()
+    return groq
+
+
+def test_groq_retries_once_when_the_model_calls_a_tool_we_never_offered():
+    completions = _FakeCompletions("Error code: 400 - {'code': 'tool_use_failed', 'failed_generation': 'browser.search'}")
+    reply = _groq_with(completions).chat([{"role": "user", "content": "Who was the second keeper?"}], "answer")
+    assert reply.content == "Maria Lopez"
+    assert len(completions.calls) == 2
+    assert completions.calls[1]["messages"][-1]["role"] == "system"     # the retry tells it to answer in plain text
+
+
+def test_groq_does_not_retry_other_errors():
+    import pytest
+    from app.llm import LLMError
+
+    completions = _FakeCompletions("Error code: 401 - invalid api key")
+    with pytest.raises(LLMError):
+        _groq_with(completions).chat([{"role": "user", "content": "hi"}], "answer")
+    assert len(completions.calls) == 1

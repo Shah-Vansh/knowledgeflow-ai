@@ -2,71 +2,123 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>KnowledgeFlow</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
+  <!-- Icons, drawn once and reused with <use> -->
+  <svg class="icon-sprite" aria-hidden="true">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-google" viewBox="0 0 24 24"><path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5a4.3 4.3 0 0 1-1.9 2.8v2.3h3a9 9 0 0 0 2.9-6.8z"/><path d="M12 21a8.9 8.9 0 0 0 6.1-2.2l-3-2.3a5.6 5.6 0 0 1-8.3-2.9H3.7v2.4A9 9 0 0 0 12 21z"/><path d="M6.8 13.6a5.4 5.4 0 0 1 0-3.4V7.8H3.7a9 9 0 0 0 0 8.2z"/><path d="M12 6.6c1.4 0 2.6.5 3.6 1.4l2.6-2.6A9 9 0 0 0 3.7 7.8l3.1 2.4A5.4 5.4 0 0 1 12 6.6z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14"/><path d="m21 3-7 18-4-7-7-4z"/></symbol>
+    <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m21 11-8.6 8.6a5 5 0 0 1-7-7l8.5-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.3-2.4l8-8"/></symbol>
+    <symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M3.5 6c2.8-1.3 5.8-1.3 8.5.6 2.7-1.9 5.7-1.9 8.5-.6v12.5c-2.8-1.3-5.8-1.3-8.5.6-2.7-1.9-5.7-1.9-8.5-.6z"/><path d="M12 6.6v12.5"/></symbol>
+  </svg>
+
   <!-- Sign in / register -->
   <section id="auth-view" class="auth hidden">
-    <form id="auth-form" class="card auth-card">
-      <h1>KnowledgeFlow</h1>
+    <form id="auth-form" class="auth-card">
+      <div class="brand brand-large"><span class="brand-mark"><svg><use href="#i-logo"/></svg></span>KnowledgeFlow</div>
+      <h1 id="auth-heading">Sign in</h1>
       <p class="muted">Chat with your PDFs, Gmail and Google Docs.</p>
       <label>Email <input id="auth-email" type="email" autocomplete="username" required maxlength="254"></label>
       <label>Password <input id="auth-password" type="password" autocomplete="current-password" required minlength="10" maxlength="256"></label>
       <p id="auth-error" class="error hidden" role="alert"></p>
-      <button id="auth-submit" type="submit" class="primary">Log in</button>
-      <button id="auth-toggle" type="button" class="link">No account? Register</button>
+      <button id="auth-submit" type="submit" class="primary wide-button">Log in</button>
+      <button id="auth-toggle" type="button" class="text-button">No account? Register</button>
     </form>
   </section>
 
   <!-- The app -->
   <section id="app-view" class="layout hidden">
-    <aside class="sidebar">
-      <button id="new-chat" class="primary wide">+ New chat</button>
+    <div id="backdrop" class="backdrop"></div>
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-top">
+        <div class="brand"><span class="brand-mark"><svg><use href="#i-logo"/></svg></span>KnowledgeFlow</div>
+        <button id="sidebar-close" class="icon-button only-mobile" type="button" aria-label="Close menu"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <nav class="nav">
+        <button id="new-chat" class="nav-item" type="button"><svg><use href="#i-plus"/></svg>New chat</button>
+        <button id="open-documents" class="nav-item" type="button"><svg><use href="#i-file"/></svg>My PDFs<span id="doc-count" class="count"></span></button>
+        <button id="google-button" class="nav-item" type="button"><svg><use href="#i-google"/></svg><span id="google-label">Connect Google</span></button>
+        <button id="open-usage" class="nav-item" type="button"><svg><use href="#i-chart"/></svg>Usage log</button>
+      </nav>
+      <div class="search-box"><svg><use href="#i-search"/></svg><input id="chat-search" type="search" placeholder="Search chats" maxlength="80" aria-label="Search chats"></div>
       <nav id="chat-list" class="chat-list" aria-label="Chats"></nav>
-      <div class="sidebar-footer">
-        <button id="open-documents" class="wide">My PDFs</button>
-        <button id="google-button" class="wide">Connect Google Account</button>
-        <button id="open-usage" class="wide">Usage log</button>
-        <div class="account">
-          <span id="account-email" class="muted small"></span>
-          <button id="logout" class="link small">Log out</button>
-          <button id="delete-account" class="link small danger">Delete account</button>
+      <div class="account-area">
+        <button id="account-button" class="account-button" type="button" aria-haspopup="menu">
+          <span id="account-avatar" class="avatar"></span>
+          <span id="account-email" class="account-email"></span>
+          <svg class="chevron"><use href="#i-dots"/></svg>
+        </button>
+        <div id="account-menu" class="menu hidden" role="menu">
+          <button id="logout" type="button" role="menuitem">Log out</button>
+          <button id="delete-account" type="button" role="menuitem" class="danger">Delete account</button>
         </div>
       </div>
     </aside>
 
     <main class="chat">
-      <header class="chat-header">
-        <h2 id="chat-title">New chat</h2>
-        <div class="chat-actions">
-          <button id="rename-chat" class="link small" disabled>Rename</button>
-          <button id="delete-chat" class="link small danger" disabled>Delete</button>
+      <header class="topbar">
+        <button id="sidebar-open" class="icon-button only-mobile" type="button" aria-label="Open menu"><svg><use href="#i-menu"/></svg></button>
+        <div class="title-block">
+          <h2 id="chat-title">New chat</h2>
+          <span id="scope-chip" class="scope-chip"></span>
+        </div>
+        <div class="chat-menu-area">
+          <button id="chat-menu-button" class="icon-button" type="button" aria-label="Chat options" disabled><svg><use href="#i-dots"/></svg></button>
+          <div id="chat-menu" class="menu menu-right hidden" role="menu">
+            <button id="rename-chat" type="button" role="menuitem">Rename</button>
+            <button id="delete-chat" type="button" role="menuitem" class="danger">Delete</button>
+          </div>
         </div>
       </header>
+
       <div id="messages" class="messages" aria-live="polite"></div>
 
       <form id="composer" class="composer">
-        <div id="chips" class="chips"></div>
-        <div class="composer-row">
-          <button id="attach-button" type="button" title="Attach PDFs: the answer comes only from them">PDF</button>
-          <button id="at-button" type="button" title="Reference a Google Doc, Sheet or email">@</button>
-          <textarea id="message-input" rows="2" maxlength="20000"
-            placeholder="Ask about your PDFs, or type @ to reference a Google Doc, Sheet or email"></textarea>
-          <button id="send-button" type="submit" class="primary">Send</button>
+        <button id="jump-button" type="button" class="jump-button hidden" aria-label="Jump to the latest message" title="Jump to the latest message">
+          <span class="jump-dots"><span class="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>
+          <svg class="jump-arrow"><use href="#i-arrow-down"/></svg>
+        </button>
+        <div class="composer-card">
+          <div id="chips" class="chips"></div>
+          <textarea id="message-input" rows="1" maxlength="20000"
+            placeholder="Ask about your PDFs, or type @ to add a Google Doc, Sheet or email"></textarea>
+          <div class="composer-tools">
+            <button id="attach-button" type="button" class="tool-button" title="Attach PDFs: the answer comes only from them"><svg><use href="#i-paperclip"/></svg><span>PDF</span></button>
+            <button id="at-button" type="button" class="tool-button" title="Add a Google Doc, Sheet or email"><svg><use href="#i-at"/></svg></button>
+            <button id="send-button" type="submit" class="send-button"><span>Send</span><svg><use href="#i-send"/></svg></button>
+          </div>
         </div>
-        <p id="composer-hint" class="muted small">Without attachments the answer uses all your PDFs.</p>
+        <p id="composer-hint" class="hint">Without attachments the answer uses all your PDFs.</p>
       </form>
     </main>
   </section>
 
   <!-- Dialogs -->
   <dialog id="documents-dialog">
-    <div class="dialog-head"><h3>My PDFs</h3><button class="link close">Close</button></div>
+    <div class="dialog-head"><h3>My PDFs</h3><button class="icon-button close" type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
     <form id="upload-form" class="upload">
-      <input id="upload-input" type="file" accept="application/pdf,.pdf" required>
+      <label class="upload-drop">
+        <svg><use href="#i-upload"/></svg>
+        <span id="upload-name">Choose a PDF (up to 20 MB)</span>
+        <input id="upload-input" type="file" accept="application/pdf,.pdf" required>
+      </label>
       <button type="submit" class="primary">Upload</button>
     </form>
     <p id="upload-status" class="muted small"></p>
@@ -74,16 +126,16 @@
   </dialog>
 
   <dialog id="attach-dialog">
-    <div class="dialog-head"><h3>Attach PDFs</h3><button class="link close">Done</button></div>
+    <div class="dialog-head"><h3>Attach PDFs</h3><button class="text-button close" type="button">Done</button></div>
     <p class="muted small">The next answer will use only the PDFs you tick.</p>
     <ul id="attach-list" class="list"></ul>
   </dialog>
 
   <dialog id="reference-dialog">
-    <div class="dialog-head"><h3>Reference with @</h3><button class="link close">Close</button></div>
+    <div class="dialog-head"><h3>Add with @</h3><button class="icon-button close" type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
     <div class="tabs" role="tablist">
-      <button type="button" class="tab active" data-kind="doc">Google Docs</button>
-      <button type="button" class="tab" data-kind="sheet">Google Sheets</button>
+      <button type="button" class="tab active" data-kind="doc">Docs</button>
+      <button type="button" class="tab" data-kind="sheet">Sheets</button>
       <button type="button" class="tab" data-kind="email">Gmail</button>
     </div>
     <input id="reference-query" type="search" placeholder="Search by title (or Gmail search)" maxlength="100">
@@ -92,12 +144,12 @@
   </dialog>
 
   <dialog id="usage-dialog">
-    <div class="dialog-head"><h3>Usage log</h3><button class="link close">Close</button></div>
+    <div class="dialog-head"><h3>Usage log</h3><button class="icon-button close" type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
     <ul id="usage-list" class="list"></ul>
   </dialog>
 
   <dialog id="pdf-dialog" class="pdf-dialog">
-    <div class="dialog-head"><h3 id="pdf-title">PDF</h3><button class="link close">Close</button></div>
+    <div class="dialog-head"><h3 id="pdf-title">PDF</h3><button class="icon-button close" type="button" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
     <iframe id="pdf-frame" title="PDF viewer"></iframe>
   </dialog>
 

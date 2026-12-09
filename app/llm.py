@@ -12,6 +12,10 @@ class LLMError(RuntimeError):
     pass
 
 
+NO_EXTRA_TOOLS = ("You have no browser, search or other built-in tools. Only the tools listed in this request "
+                  "exist (maybe none). Answer in plain text from the material above.")
+
+
 @dataclass
 class ToolCall:
     id: str
@@ -61,7 +65,18 @@ class GroqLLM(LLMProvider):
         started = time.perf_counter()
         recorder = current_recorder()
         try:
-            response = self.client.chat.completions.create(**kwargs)
+            try:
+                response = self.client.chat.completions.create(**kwargs)
+            except Exception as exc:
+                # gpt-oss sometimes calls a built-in tool we never offered (e.g. "browser.search") and Groq
+                # rejects the reply with tool_use_failed. Retry once, telling it to answer in plain text.
+                if "tool_use_failed" not in str(exc):
+                    raise
+                if recorder:
+                    recorder.record_llm(purpose, self.model, (time.perf_counter() - started) * 1000, ok=False)
+                started = time.perf_counter()
+                kwargs["messages"] = list(messages) + [{"role": "system", "content": NO_EXTRA_TOOLS}]
+                response = self.client.chat.completions.create(**kwargs)
         except Exception as exc:
             if recorder:
                 recorder.record_llm(purpose, self.model, (time.perf_counter() - started) * 1000, ok=False)
