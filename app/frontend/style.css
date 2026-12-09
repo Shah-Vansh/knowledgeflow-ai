@@ -55,7 +55,7 @@ label input { margin-top: 6px; font-weight: 400; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
 .brand-mark { width: 30px; height: 30px; border-radius: 9px; color: #fff; display: grid; place-items: center;
   background: linear-gradient(135deg, var(--accent), var(--accent-dark)); }
-.brand-mark svg { width: 17px; height: 17px; stroke-width: 2.1; }
+.brand-mark svg { width: 20px; height: 20px; }
 .brand-large { font-size: 20px; }
 
 /* sign in: split card */
@@ -147,7 +147,7 @@ label input { margin-top: 6px; font-weight: 400; }
 .answer-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--muted);
   letter-spacing: .04em; text-transform: uppercase; margin-bottom: 8px; }
 .answer-head .brand-mark { width: 22px; height: 22px; border-radius: 6px; }
-.answer-head .brand-mark svg { width: 13px; height: 13px; }
+.answer-head .brand-mark svg { width: 15px; height: 15px; }
 .message.assistant p { margin: 0 0 10px; } .message.assistant p:last-child { margin-bottom: 0; }
 .message.assistant h4 { font-size: 16px; margin: 14px 0 6px; }
 .message.assistant ul, .message.assistant ol { margin: 6px 0 10px; padding-left: 22px; }
@@ -294,4 +294,24 @@ dialog::backdrop { background: rgba(15, 27, 45, .45); }
   .toast { top: auto; bottom: 90px; left: 12px; right: 12px; max-width: none; }
   dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 14px 14px 0 0; max-height: 88vh; }
   .upload { flex-direction: column; }
+}
+
+/* start-up screen: the ribbon draws, the dots drop in, a light runs along it, then the name appears */
+.splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 18px; background: #fff; color: #000; transition: opacity .35s ease; }
+.splash.splash-out { opacity: 0; pointer-events: none; }
+.splash-logo { width: 96px; height: 96px; }
+.splash-line { stroke-dasharray: 1; animation: splash-draw .7s .1s ease both; }
+.splash-dot { opacity: 0; transform-box: fill-box; transform-origin: center; animation: splash-drop .7s cubic-bezier(.3, 1.7, .5, 1) forwards; }
+.splash-dot-1 { animation-delay: .7s; }
+.splash-dot-2 { animation-delay: .85s; }
+.splash-light { stroke-dasharray: .22 3; animation: splash-light 1.1s 1.6s cubic-bezier(.5, 0, .5, 1) both; }
+.splash-name { font-size: 24px; font-weight: 700; color: var(--text); opacity: 0; animation: splash-name .5s 2.4s ease forwards; }
+@keyframes splash-draw { from { stroke-dashoffset: 1; opacity: 0; } 6% { opacity: 1; } to { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes splash-drop { from { opacity: 0; transform: translateY(-26px); } to { opacity: 1; transform: none; } }
+@keyframes splash-light { from { stroke-dashoffset: .22; opacity: 1; } 80% { opacity: 1; } to { stroke-dashoffset: -1; opacity: 0; } }
+@keyframes splash-name { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .splash-line, .splash-dot, .splash-name { animation: none; opacity: 1; stroke-dashoffset: 0; }
+  .splash-light { display: none; }
 }

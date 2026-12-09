@@ -9,6 +9,16 @@
   <script src="/app.js" defer></script>
 </head>
 <body>
+  <!-- Start-up screen: the logo draws itself while the app loads -->
+  <div id="splash" class="splash" aria-hidden="true">
+    <svg class="splash-logo" viewBox="6 6 52 52">
+      <path class="splash-line" d="M14 46C14 20 50 44 50 18" pathLength="1" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+      <circle class="splash-dot splash-dot-1" cx="14" cy="18" r="5.5" fill="currentColor" stroke="none"/>
+      <circle class="splash-dot splash-dot-2" cx="50" cy="46" r="5.5" fill="currentColor" stroke="none"/>
+      <path class="splash-light" d="M14 46C14 20 50 44 50 18" pathLength="1" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <div class="splash-name">KnowledgeFlow</div>
+  </div>
   <!-- Icons, drawn once and reused with <use> -->
   <svg class="icon-sprite" aria-hidden="true">
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
@@ -26,7 +36,7 @@
     <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
-    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M3.5 6c2.8-1.3 5.8-1.3 8.5.6 2.7-1.9 5.7-1.9 8.5-.6v12.5c-2.8-1.3-5.8-1.3-8.5.6-2.7-1.9-5.7-1.9-8.5-.6z"/><path d="M12 6.6v12.5"/></symbol>
+    <symbol id="i-logo" viewBox="6 6 52 52"><path d="M14 46C14 20 50 44 50 18" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><circle cx="14" cy="18" r="5.5" fill="currentColor" stroke="none"/><circle cx="50" cy="46" r="5.5" fill="currentColor" stroke="none"/></symbol>
   </svg>
 
   <!-- Sign in / register -->

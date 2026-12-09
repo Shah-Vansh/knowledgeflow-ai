@@ -701,7 +701,15 @@ async function init() {
   try { await startApp(); } catch (_) { signOut(); }
 }
 
-init();
+// The start-up screen stays until both the logo animation (about 3 s) and the first load have finished.
+function hideSplash() {
+  const splash = $("splash");
+  splash.classList.add("splash-out");
+  setTimeout(() => splash.remove(), 400);
+}
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const splashTime = new Promise((resolve) => setTimeout(resolve, reducedMotion ? 600 : 3100));
+Promise.all([init().catch(() => {}), splashTime]).then(hideSplash);
 
 // A shorter placeholder on phones so it fits on one line.
 const phoneQuery = window.matchMedia("(max-width: 820px)");
