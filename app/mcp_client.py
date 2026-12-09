@@ -150,7 +150,7 @@ TOOLS: List[dict] = [
         }, "required": ["query"]}}},
     {"type": "function", "function": {
         "name": "gmail_read",
-        "description": "Read one email (sender, recipients, subject, date and body) by its message id.",
+        "description": "Read one email (sender, recipients, subject, date and body) by its message id. Get the id from gmail_search first.",
         "parameters": {"type": "object", "properties": {
             "message_id": {"type": "string"},
         }, "required": ["message_id"]}}},
@@ -171,7 +171,7 @@ TOOLS: List[dict] = [
         }, "required": ["title"]}}},
     {"type": "function", "function": {
         "name": "gdocs_read",
-        "description": "Read a Google Doc's text (tables as Markdown) by its document id.",
+        "description": "Read a Google Doc's text (tables as Markdown) by its document id. Get the id from gdocs_search first.",
         "parameters": {"type": "object", "properties": {
             "document_id": {"type": "string"},
         }, "required": ["document_id"]}}},
@@ -184,7 +184,7 @@ TOOLS: List[dict] = [
         }, "required": ["title", "markdown"]}}},
     {"type": "function", "function": {
         "name": "gdocs_edit",
-        "description": "Add Markdown content to the end of a Google Doc, or replace its whole content.",
+        "description": "Add Markdown content to the end of a Google Doc, or replace its whole content. Get the id from gdocs_search first.",
         "parameters": {"type": "object", "properties": {
             "document_id": {"type": "string"},
             "markdown": {"type": "string"},
