@@ -13,7 +13,10 @@ agent, evaluation) is kept at the git tag `v1-full`.
 ## Features
 
 1. **Accounts.** Register, log in (JWT) and delete your account. Deleting it removes your PDFs,
-   their chunks, chats, Google connection and usage log.
+   their chunks, chats, Google connection and usage log. When Google is set up you can also use
+   **Continue with Google**: it signs you in (or creates your account) with your verified Google
+   email and connects Gmail and Docs in the same step. Accounts made this way have no password;
+   to delete one you type your email to confirm.
 2. **PDFs.** Upload PDFs, then list, view and delete them. Only PDFs are accepted (checked by file
    signature, not only by name). The text is split into chunks and stored in ChromaDB.
 3. **Attach PDFs to a message.** The answer then comes only from those PDFs.
@@ -94,7 +97,7 @@ mcp_server/
 scripts/
   chat_cli.py        terminal chat
   scan_secrets.py    checks the repository for committed secrets
-tests/               78 tests (fake LLM, fake embeddings, fake and real MCP server)
+tests/               85 tests (fake LLM, fake embeddings, fake and real MCP server)
 ```
 
 ## Setup
@@ -152,7 +155,9 @@ This is optional; without it the PDF chat works and the Google features say they
    uvicorn app.main:app --port 8000
    ```
 
-7. In the web UI click **Connect Google Account** and approve. Then ask, for example, "find my
+7. Open the app at `http://localhost:8000` (not 127.0.0.1, so you come back to the same address).
+   Click **Continue with Google** on the sign-in page, or sign in with email and click
+   **Connect Google Account**, and approve. Then ask, for example, "find my
    emails about the invoice", "create a Google Doc with a table of these results", or type `@` to
    pick a document.
 

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app import vectorstore
 from app.config import settings
 from app.db import iso, User, get_db
-from app.google_oauth import disconnect
+from app.google_oauth import NO_PASSWORD, GoogleNotConfigured, disconnect, redeem_login_code, start_login
 from app.routes.documents import user_upload_dir
 from app.security import (check_password_strength, client_ip, create_access_token, current_user,
                           hash_password, limiter, normalize_email, rate_limit, verify_dummy, verify_password)
@@ -25,12 +25,24 @@ class Credentials(BaseModel):
     password: str = Field(max_length=256)
 
 
-class PasswordConfirm(BaseModel):
-    password: str = Field(max_length=256)
+class DeleteConfirm(BaseModel):
+    """Your password; accounts made with Google (no password) type their email instead."""
+    password: str = Field("", max_length=256)
+    confirm_email: str = Field("", max_length=254)
+
+
+class LoginCodeIn(BaseModel):
+    code: str = Field(max_length=100)
 
 
 def _user_out(user: User) -> dict:
-    return {"id": user.id, "email": user.email, "created_at": iso(user.created_at)}
+    return {"id": user.id, "email": user.email, "created_at": iso(user.created_at),
+            "has_password": user.password_hash != NO_PASSWORD}
+
+
+def _session(user: User) -> dict:
+    token, expires_in = create_access_token(user)
+    return {"access_token": token, "token_type": "bearer", "expires_in": expires_in, "user": _user_out(user)}
 
 
 @router.post("/register", status_code=201)
@@ -68,8 +80,27 @@ def login(body: Credentials, request: Request, db: Session = Depends(get_db)):
         limiter.hit(failures_key, LOGIN_FAILURES_ALLOWED, window=LOCKOUT_WINDOW)
         raise HTTPException(status_code=401, detail="Wrong email or password")
     limiter.clear(failures_key)
-    token, expires_in = create_access_token(user)
-    return {"access_token": token, "token_type": "bearer", "expires_in": expires_in, "user": _user_out(user)}
+    return _session(user)
+
+
+@router.post("/google/start")
+def google_sign_in(request: Request, db: Session = Depends(get_db)):
+    """"Continue with Google": returns Google's page; it comes back to /api/google/callback."""
+    rate_limit(f"auth:{client_ip(request)}", settings.RATE_LIMIT_AUTH_PER_MINUTE)
+    try:
+        return {"url": start_login(db)}
+    except GoogleNotConfigured as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.post("/google/finish")
+def google_sign_in_finish(body: LoginCodeIn, request: Request, db: Session = Depends(get_db)):
+    """Swaps the one-time code from the Google sign-in for a session token."""
+    rate_limit(f"auth:{client_ip(request)}", settings.RATE_LIMIT_AUTH_PER_MINUTE)
+    user = redeem_login_code(db, body.code)
+    if user is None:
+        raise HTTPException(status_code=401, detail="This Google sign-in has expired; please try again")
+    return _session(user)
 
 
 @router.get("/me")
@@ -85,11 +116,14 @@ def logout_everywhere(user: User = Depends(current_user), db: Session = Depends(
 
 
 @router.delete("/me", status_code=204)
-def delete_account(body: PasswordConfirm, request: Request, user: User = Depends(current_user),
+def delete_account(body: DeleteConfirm, request: Request, user: User = Depends(current_user),
                    db: Session = Depends(get_db)):
     """Deletes the account and everything in it: PDFs, their chunks, chats, the Google connection and usage log."""
     rate_limit(f"auth:{client_ip(request)}", settings.RATE_LIMIT_AUTH_PER_MINUTE)
-    if not verify_password(user.password_hash, body.password):
+    if user.password_hash == NO_PASSWORD:
+        if body.confirm_email.strip().lower() != user.email:
+            raise HTTPException(status_code=401, detail="Type your email address exactly to confirm")
+    elif not verify_password(user.password_hash, body.password):
         raise HTTPException(status_code=401, detail="Wrong password")
     disconnect(db, user.id)                      # revoke Google access too (best effort)
     vectorstore.delete_user(user.id)

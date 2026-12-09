@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import GoogleAccount, User, get_db
-from app.google_oauth import GoogleNotConfigured, GoogleNotConnected, access_token, disconnect, finish_connect, start_connect
+from app.google_oauth import (GoogleNotConfigured, GoogleNotConnected, access_token, disconnect, finish_connect,
+                              finish_login, is_login_state, start_connect)
 from app.mcp_client import MCPToolError, MCPUnavailable, get_gateway
 from app.references import ReferenceError, parse_search_results, search_uri
 from app.security import current_user, rate_limit
@@ -35,15 +36,23 @@ def google_connect(user: User = Depends(current_user), db: Session = Depends(get
 @router.get("/google/callback", include_in_schema=False)
 def google_callback(state: str = Query("", max_length=100), code: str = Query("", max_length=2000),
                     error: str = Query("", max_length=200), db: Session = Depends(get_db)):
-    """Google redirects the browser here. The one-time state says which user started the connection."""
+    """Google redirects the browser here, after "Connect Google Account" or "Continue with Google".
+    The one-time state says which of the two it was (and, for a connection, which user started it)."""
     if error or not state or not code:
-        return RedirectResponse("/?google=cancelled", status_code=303)
+        return RedirectResponse("/google-done.html?google=cancelled", status_code=303)
+    if is_login_state(db, state):
+        try:
+            login_code = finish_login(db, state, code)
+        except Exception:
+            logger.exception("Signing in with Google failed")
+            return RedirectResponse("/google-done.html?google=login-error", status_code=303)
+        return RedirectResponse(f"/google-done.html?login={login_code}", status_code=303)
     try:
         finish_connect(db, state, code)
     except Exception:
         logger.exception("Finishing the Google connection failed")
-        return RedirectResponse("/?google=error", status_code=303)
-    return RedirectResponse("/?google=connected", status_code=303)
+        return RedirectResponse("/google-done.html?google=error", status_code=303)
+    return RedirectResponse("/google-done.html?google=connected", status_code=303)
 
 
 @router.delete("/google/connect", status_code=204)

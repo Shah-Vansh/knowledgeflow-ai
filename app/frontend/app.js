@@ -181,6 +181,83 @@ async function submitAuth(event) {
   }
 }
 
+// Google's pages open in a small popup over the app. Google sends the popup back to /google-done.html,
+// which hands the result to this window over a same-origin BroadcastChannel and closes.
+// If the browser blocks the popup, the whole page goes to Google and comes back instead.
+let googlePopup = null;
+let googleNonce = "";
+
+async function openGoogle(startPath) {
+  const width = 480, height = 640;
+  const left = Math.max(0, window.screenX + (window.outerWidth - width) / 2);
+  const top = Math.max(0, window.screenY + (window.outerHeight - height) / 2);
+  // opened right away, inside the click, so the browser doesn't block it; the address comes a moment later
+  googlePopup = window.open("", "kf-google", `popup,width=${width},height=${height},left=${left},top=${top}`);
+  let url;
+  try {
+    ({ url } = await api(startPath, { method: "POST", body: {} }));
+  } catch (error) {
+    if (googlePopup) googlePopup.close();
+    throw error;
+  }
+  if (!googlePopup) { location.assign(url); return; }
+  googleNonce = crypto.randomUUID();
+  localStorage.setItem("kf_google_popup", JSON.stringify({ nonce: googleNonce, at: Date.now() }));
+  googlePopup.location.href = url;
+  googlePopup.focus();
+}
+
+async function handleGoogleResult(result) {
+  const messages = { connected: "Google account connected.", cancelled: "Google sign-in cancelled.",
+    error: "Connecting Google failed. Please try again.", "login-error": "Signing in with Google failed. Please try again." };
+  if (result.login) {
+    try {
+      await finishGoogleSignIn(result.login);
+      await startApp();
+      toast("Signed in with Google.");
+    } catch (error) { toast(error.message); }
+    return;
+  }
+  if (result.google) toast(messages[result.google] || "");
+  if (result.google === "connected" && state.token) await loadGoogle().catch(() => {});
+  $("google-sign-in").disabled = false;
+}
+
+new BroadcastChannel("kf-google").addEventListener("message", (event) => {
+  const result = event.data || {};
+  if (!googleNonce || result.nonce !== googleNonce) return;    // only the window that opened the popup acts
+  googleNonce = "";
+  try { googlePopup?.close(); } catch (_) { /* the popup closes itself */ }
+  handleGoogleResult(result);
+});
+
+async function googleSignIn() {
+  $("google-sign-in").disabled = true;
+  show("auth-error", false);
+  try {
+    await openGoogle("/auth/google/start");
+  } catch (error) {
+    $("auth-error").textContent = error.message;
+    show("auth-error", true);
+  }
+  setTimeout(() => { $("google-sign-in").disabled = false; }, 1500);
+}
+
+async function finishGoogleSignIn(code) {
+  const result = await api("/auth/google/finish", { method: "POST", body: { code } });
+  state.token = result.access_token;
+  state.email = result.user.email;
+  sessionStorage.setItem("kf_token", state.token);
+  sessionStorage.setItem("kf_email", state.email);
+}
+
+async function showGoogleSignIn() {
+  try {
+    const health = await api("/health");
+    show("google-sign-in-area", Boolean(health.google_configured));
+  } catch (_) { /* the button just stays hidden */ }
+}
+
 function signOut(message) {
   state.token = ""; state.email = ""; state.chatId = null;
   sessionStorage.removeItem("kf_token");
@@ -188,16 +265,20 @@ function signOut(message) {
   closeMenus();
   show("app-view", false);
   show("auth-view", true);
+  showGoogleSignIn();
   setAuthMode(false);
   toast(message);
 }
 
 async function deleteAccount() {
   closeMenus();
-  const password = prompt("This deletes your account, PDFs, chats and Google connection. Enter your password to confirm:");
-  if (!password) return;
   try {
-    await api("/auth/me", { method: "DELETE", body: { password } });
+    const me = await api("/auth/me");
+    const warning = "This deletes your account, PDFs, chats and Google connection.";
+    const answer = prompt(me.has_password ? `${warning} Enter your password to confirm:`
+      : `${warning} Type your email (${me.email}) to confirm:`);
+    if (!answer) return;
+    await api("/auth/me", { method: "DELETE", body: me.has_password ? { password: answer } : { confirm_email: answer } });
     signOut("Your account was deleted.");
   } catch (error) { toast(error.message); }
 }
@@ -761,8 +842,7 @@ async function googleButton() {
       await loadGoogle();
       toast("Google account disconnected.");
     } else {
-      const { url } = await api("/google/connect", { method: "POST" });
-      window.location.assign(url);
+      await openGoogle("/google/connect");
     }
   } catch (error) { toast(error.message); }
 }
@@ -800,6 +880,7 @@ async function startApp() {
 function bind() {
   $("auth-form").addEventListener("submit", submitAuth);
   $("auth-toggle").addEventListener("click", () => setAuthMode(!state.registering));
+  $("google-sign-in").addEventListener("click", googleSignIn);
   $("account-button").addEventListener("click", (e) => toggleMenu("account-menu", e));
   $("chat-menu-button").addEventListener("click", (e) => toggleMenu("chat-menu", e));
   document.addEventListener("click", closeMenus);
@@ -859,12 +940,18 @@ async function init() {
   bind();
   const params = new URLSearchParams(location.search);
   const google = params.get("google");
+  const loginCode = params.get("login");
+  // Only when the popup was blocked does Google's result arrive in this page's address.
+  if (google || loginCode) history.replaceState(null, "", "/");   // the one-time code leaves the address bar at once
   if (google) {
-    history.replaceState(null, "", "/");
-    toast({ connected: "Google account connected.", cancelled: "Google connection cancelled.",
-      error: "Connecting Google failed. Please try again." }[google] || "");
+    toast({ connected: "Google account connected.", cancelled: "Google sign-in cancelled.",
+      error: "Connecting Google failed. Please try again.",
+      "login-error": "Signing in with Google failed. Please try again." }[google] || "");
   }
-  if (!state.token) { show("auth-view", true); return; }
+  if (loginCode) {
+    try { await finishGoogleSignIn(loginCode); } catch (error) { toast(error.message); }
+  }
+  if (!state.token) { showGoogleSignIn(); show("auth-view", true); return; }
   try { await startApp(); } catch (_) { signOut(); }
 }
 

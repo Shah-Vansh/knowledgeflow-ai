@@ -45,6 +45,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default="http://localhost:8000")
     args = parser.parse_args()
+    for stream in (sys.stdout, sys.stderr):   # characters the terminal can't show become "?" instead of crashing
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
 
     client = Client(args.url)
     email = input("Email: ").strip()

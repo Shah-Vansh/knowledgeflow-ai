@@ -93,6 +93,23 @@ class OAuthState(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class GoogleLoginState(Base):
+    """A pending "Continue with Google" sign-in (state + PKCE verifier), valid for 10 minutes."""
+    __tablename__ = "google_login_states"
+    state: Mapped[str] = mapped_column(String(64), primary_key=True)
+    code_verifier: Mapped[str] = mapped_column(String(128))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LoginCode(Base):
+    """A one-time code (stored hashed) that the page swaps for a session token after a Google sign-in.
+    It keeps the session token itself out of the URL."""
+    __tablename__ = "login_codes"
+    code_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class UsageLog(Base):
     """One row per chat request: how long it took, whether it worked, and every LLM and tool call."""
     __tablename__ = "usage_logs"

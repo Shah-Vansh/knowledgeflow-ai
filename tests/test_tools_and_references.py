@@ -181,9 +181,9 @@ def test_google_status_connect_and_disconnect(client, google_on):
 
 def test_google_callback_with_unknown_state_does_not_connect(client, google_on):
     response = client.get("/api/google/callback", params={"state": "made-up", "code": "x"}, follow_redirects=False)
-    assert response.status_code == 303 and response.headers["location"] == "/?google=error"
+    assert response.status_code == 303 and response.headers["location"] == "/google-done.html?google=error"
     cancelled = client.get("/api/google/callback", params={"error": "access_denied"}, follow_redirects=False)
-    assert cancelled.headers["location"] == "/?google=cancelled"
+    assert cancelled.headers["location"] == "/google-done.html?google=cancelled"
 
 
 def test_google_tokens_are_encrypted_at_rest(client, google_on):

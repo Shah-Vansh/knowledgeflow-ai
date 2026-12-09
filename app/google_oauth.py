@@ -3,6 +3,7 @@
 The app keeps the tokens (encrypted). The MCP server never stores anything: for each call
 it receives a short-lived access token and uses it to talk to Gmail, Docs, Drive and Sheets.
 """
+import hashlib
 import json
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -11,8 +12,8 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.db import GoogleAccount, OAuthState
-from app.security import decrypt_text, encrypt_text
+from app.db import GoogleAccount, GoogleLoginState, LoginCode, OAuthState, User
+from app.security import decrypt_text, encrypt_text, normalize_email
 
 SCOPES = [
     "openid",
@@ -24,6 +25,10 @@ SCOPES = [
     "https://www.googleapis.com/auth/drive.metadata.readonly",  # find Docs and Sheets by title
 ]
 STATE_TTL = timedelta(minutes=10)
+LOGIN_CODE_TTL = timedelta(minutes=2)
+# Stored as the password hash of accounts made with "Continue with Google". It is not a valid
+# Argon2 hash, so no password ever matches it: these accounts can only sign in with Google.
+NO_PASSWORD = "!google-sign-in"
 
 
 class GoogleNotConnected(RuntimeError):
@@ -87,14 +92,94 @@ def finish_connect(db: Session, state: str, code: str) -> int:
     return pending.user_id
 
 
-def _email_of(credentials) -> str:
+def _profile_of(credentials) -> dict:
+    """The signed-in Google user's email and whether Google has verified it."""
     try:
         from googleapiclient.discovery import build
 
-        info = build("oauth2", "v2", credentials=credentials, cache_discovery=False).userinfo().get().execute()
-        return info.get("email", "")
+        return build("oauth2", "v2", credentials=credentials, cache_discovery=False).userinfo().get().execute()
     except Exception:
-        return ""
+        return {}
+
+
+def _email_of(credentials) -> str:
+    return _profile_of(credentials).get("email", "")
+
+
+def _aware(moment: datetime) -> datetime:
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def _hash_code(code: str) -> str:
+    return hashlib.sha256(code.encode()).hexdigest()
+
+
+# ------------------------------------------------------------------ "Continue with Google" sign-in
+
+def start_login(db: Session) -> str:
+    """The Google page for signing in. It asks for the same permissions as Connect Google Account,
+    so one click both signs you in and connects Gmail and Docs."""
+    db.query(GoogleLoginState).filter(GoogleLoginState.created_at < datetime.now(timezone.utc) - STATE_TTL).delete()
+    state = secrets.token_urlsafe(32)
+    flow = _flow(state)
+    flow.code_verifier = secrets.token_urlsafe(64)            # PKCE
+    url, _ = flow.authorization_url(access_type="offline", prompt="select_account consent",
+                                    include_granted_scopes="false")
+    db.add(GoogleLoginState(state=state, code_verifier=flow.code_verifier))
+    db.commit()
+    return url
+
+
+def is_login_state(db: Session, state: str) -> bool:
+    return db.get(GoogleLoginState, state) is not None
+
+
+def finish_login(db: Session, state: str, code: str) -> str:
+    """Signs in (or creates) the user with the Google account's verified email and stores the Google
+    tokens. Returns a one-time code that the page swaps for a session token."""
+    pending = db.get(GoogleLoginState, state)
+    if pending is None:
+        raise ValueError("This Google sign-in link has expired; start again")
+    created, verifier = _aware(pending.created_at), pending.code_verifier
+    db.delete(pending)
+    db.commit()
+    if created < datetime.now(timezone.utc) - STATE_TTL:
+        raise ValueError("This Google sign-in link has expired; start again")
+
+    flow = _flow(state)
+    flow.code_verifier = verifier
+    flow.fetch_token(code=code)
+    credentials = flow.credentials
+    profile = _profile_of(credentials)
+    if not profile.get("email") or not profile.get("verified_email"):
+        raise ValueError("Google did not give a verified email address")
+    email = normalize_email(profile["email"])
+
+    user = db.query(User).filter(User.email == email).first()
+    if user is None:                       # first time: make the account
+        user = User(email=email, password_hash=NO_PASSWORD)
+        db.add(user)
+        db.commit()
+    save_credentials(db, user.id, credentials, email)
+
+    db.query(LoginCode).filter(LoginCode.created_at < datetime.now(timezone.utc) - LOGIN_CODE_TTL).delete()
+    login_code = secrets.token_urlsafe(32)
+    db.add(LoginCode(code_hash=_hash_code(login_code), user_id=user.id))
+    db.commit()
+    return login_code
+
+
+def redeem_login_code(db: Session, login_code: str) -> Optional[User]:
+    """The user for a one-time code from finish_login. Each code works once, within 2 minutes."""
+    row = db.get(LoginCode, _hash_code(login_code or ""))
+    if row is None:
+        return None
+    user_id, created = row.user_id, _aware(row.created_at)
+    db.delete(row)
+    db.commit()
+    if created < datetime.now(timezone.utc) - LOGIN_CODE_TTL:
+        return None
+    return db.get(User, user_id)
 
 
 def save_credentials(db: Session, user_id: int, credentials, google_email: Optional[str] = None) -> None:
