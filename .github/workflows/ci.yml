@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, simple-rag]
+    branches: [main]
   pull_request:
 
 # The job only reads the code: a token with no write access limits what a compromised step could do

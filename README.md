@@ -246,6 +246,12 @@ python scripts/scan_secrets.py
 The tests need no API keys or network: they use a scripted LLM, a simple word-based embedding,
 a fake reranker and a fake MCP gateway. One test file starts the real MCP server over HTTP (with the Google API
 calls faked) to check the shared secret, tool calls, errors, resources and prompts end to end.
+One OCR test runs the real OCR engine on a scanned page.
+
+**CI:** GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the whole test
+suite and the secret scan on Python 3.11 for every push to `main` and every pull request. The job
+has read-only access to the repository and needs no secrets. Results are on the repository's
+Actions tab.
 
 ## Security
 
